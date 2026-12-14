@@ -1,0 +1,24 @@
+meta {
+  name: Create Viewing Slot
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/slots
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "startsAt": "2026-12-20T09:00:00.000Z",
+    "endsAt": "2026-12-20T09:30:00.000Z"
+  }
+}
+
+script:post-response {
+  if (res.status === 201 && res.body.id) {
+    bru.setEnvVar("slotId", res.body.id);
+  }
+}
