@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+src/generated
+drizzle
+pnpm-lock.yaml
+*.log
