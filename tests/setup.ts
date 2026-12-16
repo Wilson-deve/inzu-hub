@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 import type { Express } from 'express';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 import type { HealthCheckDeps } from '../src/shared/health/health.routes.js';
 
 loadDotenv({
@@ -11,8 +11,15 @@ loadDotenv({
 
 process.env.NODE_ENV ??= 'test';
 
+function isUnitTestFile(): boolean {
+  const testPath = expect.getState().testPath ?? '';
+  return testPath.includes('/tests/unit/') || testPath.includes('\\tests\\unit\\');
+}
+
 async function getDatabaseUrlForThisTestFile(): Promise<string | undefined> {
-  if (!process.env.DATABASE_URL) return undefined;
+  if (!process.env.DATABASE_URL || isUnitTestFile()) {
+    return undefined;
+  }
 
   // Respect per-test-file vi.mock('.../config/env.js', ...) such as errors.test.ts.
   // If the mocked env has no DATABASE_URL, this test file is not DB-backed.
@@ -21,17 +28,29 @@ async function getDatabaseUrlForThisTestFile(): Promise<string | undefined> {
 }
 
 beforeAll(async () => {
-  const databaseUrl = await getDatabaseUrlForThisTestFile();
-  if (!databaseUrl) return;
+  const dbUrl = await getDatabaseUrlForThisTestFile();
+  if (!dbUrl) {
+    return;
+  }
 
+  const { sql } = await import('drizzle-orm');
   const { migrate } = await import('drizzle-orm/node-postgres/migrator');
   const { db } = await import('../src/db/index.js');
-  await migrate(db, { migrationsFolder: resolve(process.cwd(), 'drizzle') });
+
+  // Serialize migrations across parallel Vitest workers using a session advisory lock
+  await db.execute(sql`SELECT pg_advisory_lock(72839104)`);
+  try {
+    await migrate(db, { migrationsFolder: resolve(process.cwd(), 'drizzle') });
+  } finally {
+    await db.execute(sql`SELECT pg_advisory_unlock(72839104)`);
+  }
 });
 
 afterAll(async () => {
-  const databaseUrl = await getDatabaseUrlForThisTestFile();
-  if (!databaseUrl) return;
+  const dbUrl = await getDatabaseUrlForThisTestFile();
+  if (!dbUrl) {
+    return;
+  }
 
   const { closeDb } = await import('../src/db/index.js');
   await closeDb();
