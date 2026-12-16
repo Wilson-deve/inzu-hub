@@ -1,0 +1,19 @@
+meta {
+  name: Nearby Listings (Kigali Convention Centre)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/listings/nearby?lat=-1.9546&lng=30.0897&radiusKm=3&listingType=rent&limit=10
+  body: none
+  auth: none
+}
+
+params:query {
+  lat: -1.9546
+  lng: 30.0897
+  radiusKm: 3
+  listingType: rent
+  limit: 10
+}

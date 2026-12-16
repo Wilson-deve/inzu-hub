@@ -21,6 +21,7 @@ import { errorHandler } from '../../src/shared/middlewares/errorHandler.js';
 const { mockEnv } = vi.hoisted(() => ({
   mockEnv: {
     NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
   },
 }));
 
