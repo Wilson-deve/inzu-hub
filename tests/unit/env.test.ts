@@ -6,11 +6,13 @@ const validEnv: NodeJS.ProcessEnv = {
   PORT: '3000',
   LOG_LEVEL: 'info',
   CORS_ORIGINS: 'http://localhost:5173',
-
   DATABASE_URL: 'postgresql://user:password@localhost:5432/testdb',
   REDIS_URL: 'redis://localhost:6379',
-
   JWT_ACCESS_SECRET: 'a'.repeat(32),
+  S3_ENDPOINT: 'http://localhost:9000',
+  S3_BUCKET: 'test-bucket',
+  S3_ACCESS_KEY: 'test-access-key',
+  S3_SECRET_KEY: 's'.repeat(32),
 };
 
 describe('parseEnv', () => {
@@ -41,6 +43,10 @@ describe('parseEnv', () => {
         DATABASE_URL: validEnv.DATABASE_URL,
         REDIS_URL: validEnv.REDIS_URL,
         JWT_ACCESS_SECRET: validEnv.JWT_ACCESS_SECRET,
+        S3_ENDPOINT: validEnv.S3_ENDPOINT,
+        S3_BUCKET: validEnv.S3_BUCKET,
+        S3_ACCESS_KEY: validEnv.S3_ACCESS_KEY,
+        S3_SECRET_KEY: validEnv.S3_SECRET_KEY,
       };
 
       const result = parseEnv(config);

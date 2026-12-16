@@ -1,0 +1,27 @@
+meta {
+  name: Search Listings (Filtered)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/listings?district=Gasabo&listingType=rent&minPrice=100000&maxPrice=700000&amenities=water,electricity&sort=price_asc&limit=10
+  body: none
+  auth: none
+}
+
+params:query {
+  district: Gasabo
+  listingType: rent
+  minPrice: 100000
+  maxPrice: 700000
+  amenities: water,electricity
+  sort: price_asc
+  limit: 10
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.nextCursor) {
+    bru.setEnvVar("nextCursor", res.body.nextCursor);
+  }
+}

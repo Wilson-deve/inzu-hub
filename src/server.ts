@@ -1,7 +1,10 @@
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
+import { closeDb, db } from './db/index.js';
 import { logger } from './shared/middlewares/requestLogger.js';
+// import { sql } from 'drizzle-orm/sql/sql';
+import { sql } from 'drizzle-orm';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -11,11 +14,14 @@ interface ShutdownDeps {
 }
 
 function startServer(): void {
-  // Infrastructure dependencies will be wired here in Week 2 (Postgres) and Week 6 (Redis)
-  const shutdownDeps: ShutdownDeps = {};
+  // Infrastructure dependency will be wired here in Week 6 (Redis)
+  const shutdownDeps: ShutdownDeps = { closeDb };
 
   const app = createApp({
-    // checkDb and checkRedis will be passed here in Week 2 and Week 6
+    // checkRedis will be passed here in Week 6
+    checkDb: async () => {
+      await db.execute(sql`SELECT 1`);
+    },
   });
 
   const server: Server = app.listen(env.PORT, () => {

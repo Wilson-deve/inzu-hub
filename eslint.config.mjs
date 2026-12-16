@@ -18,7 +18,12 @@ export default defineConfig(
       },
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['eslint.config.mjs', 'commitlint.config.cjs', 'vitest.config.ts'],
+          allowDefaultProject: [
+            'eslint.config.mjs',
+            'commitlint.config.cjs',
+            'vitest.config.ts',
+            'drizzle.config.ts',
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },
