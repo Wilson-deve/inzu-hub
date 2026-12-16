@@ -2,6 +2,7 @@ node_modules/
 dist/
 src/generated/
 .env
+.env.test
 .env.local
 *.log
 coverage/
@@ -10,3 +11,4 @@ coverage/
 
 
 src/generated/
+.kiro/
