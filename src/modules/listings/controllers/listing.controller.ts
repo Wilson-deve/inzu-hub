@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Path, Post, Route, SuccessResponse, Tags } from 'tsoa';
-import type { CreateListingRequest, ListingResponse, ListingSummary } from '../dtos/listing.dto.js';
+import type { CreateListingRequest, ListingResponse } from '../dtos/listing.dto.js';
 import { listingService } from '../services/listing.service.js';
 
 @Route('listings')
@@ -16,10 +16,5 @@ export class ListingController extends Controller {
   @Get('/{id}')
   public async getById(@Path() id: string): Promise<ListingResponse> {
     return listingService.getById(id);
-  }
-
-  @Get('/')
-  public async list(): Promise<ListingSummary[]> {
-    return listingService.list();
   }
 }
