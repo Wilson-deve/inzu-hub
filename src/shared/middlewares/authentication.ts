@@ -1,13 +1,15 @@
 import type { Request } from 'express';
-import { env } from '../../config/env.js';
-import { ERROR_CODES, UnauthorizedError } from '../errors/index.js';
-import type { AuthenticatedRequest } from './tenantScope.js';
+import { userRepository } from '../../modules/identity/repositories/user.repository.js';
+import { tokenService } from '../../modules/identity/services/token.service.js';
+import { setContextUser } from '../context/request-context.js';
+import { ERROR_CODES, ForbiddenError, UnauthorizedError } from '../errors/index.js';
+import type { AuthenticatedRequest, AuthenticatedUser } from './tenantScope.js';
 
 export async function expressAuthentication(
   request: Request,
   securityName: string,
-  _scopes?: string[],
-): Promise<unknown> {
+  scopes?: string[],
+): Promise<AuthenticatedUser> {
   if (securityName !== 'jwt') {
     throw new UnauthorizedError(`Unsupported security scheme: ${securityName}`);
   }
@@ -20,28 +22,36 @@ export async function expressAuthentication(
     );
   }
 
-  // Temporary test-mode user resolution until Week 4 JWT TokenService is implemented
-  if (env.NODE_ENV === 'test') {
-    const testUserId = request.headers['x-test-user-id'];
-    const token = authHeader.slice('Bearer '.length).trim();
-    const userId =
-      typeof testUserId === 'string' && testUserId.length > 0
-        ? testUserId
-        : token.startsWith('test-token-')
-          ? token.slice('test-token-'.length)
-          : undefined;
-
-    if (userId) {
-      const systemRoleHeader = request.headers['x-test-system-role'];
-      const user = {
-        userId,
-        systemRole:
-          systemRoleHeader === 'platform_admin' ? ('platform_admin' as const) : ('user' as const),
-      };
-      (request as AuthenticatedRequest).user = user;
-      return user;
-    }
+  const rawToken = authHeader.slice('Bearer '.length).trim();
+  if (rawToken.length === 0) {
+    throw new UnauthorizedError('Missing access token', ERROR_CODES.UNAUTHENTICATED);
   }
 
-  throw new UnauthorizedError('Invalid or expired token', ERROR_CODES.INVALID_TOKEN);
+  // 1. Verify JWT signature, algorithm (HS256), and expiration
+  const claims = await tokenService.verifyAccessToken(rawToken);
+
+  // 2. Load user from DB to verify account still exists and is not suspended
+  const user = await userRepository.findById(claims.sub);
+  if (!user) {
+    throw new UnauthorizedError('User account not found', ERROR_CODES.INVALID_TOKEN);
+  }
+
+  if (user.status !== 'active') {
+    throw new ForbiddenError('Account has been suspended', ERROR_CODES.ACCOUNT_SUSPENDED);
+  }
+
+  // 3. Enforce TSOA @Security("jwt", ["platform_admin"]) scope if requested
+  if (scopes && scopes.includes('platform_admin') && user.systemRole !== 'platform_admin') {
+    throw new ForbiddenError('Platform administrator privileges required', ERROR_CODES.FORBIDDEN);
+  }
+
+  const authenticatedUser: AuthenticatedUser = {
+    userId: user.id,
+    systemRole: user.systemRole,
+  };
+
+  (request as AuthenticatedRequest).user = authenticatedUser;
+  setContextUser({ userId: user.id });
+
+  return authenticatedUser;
 }

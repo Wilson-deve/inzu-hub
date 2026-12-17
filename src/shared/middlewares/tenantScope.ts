@@ -73,10 +73,18 @@ export const tenantScope: RequestHandler = (
 /**
  * Express / TSOA `@Middlewares(...)` factory that enforces workspace membership
  * and verifies the caller holds one of the allowed tenant roles (`'admin'` | `'agent'`).
+ * Platform admins bypass this check.
  */
 export function requireTenantRole(...allowedRoles: TenantMemberRole[]): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction): void => {
     void (async () => {
+      const user = getAuthenticatedUser(req);
+
+      // Platform admins bypass tenant role requirements
+      if (user.systemRole === 'platform_admin') {
+        return;
+      }
+
       const membership = await loadTenantMembership(req);
       if (allowedRoles.length > 0 && !allowedRoles.includes(membership.role)) {
         throw new ForbiddenError(
