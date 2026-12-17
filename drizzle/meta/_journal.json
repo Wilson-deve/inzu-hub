@@ -43,6 +43,13 @@
       "when": 1797448479136,
       "tag": "0005_wide_typhoid_mary",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797497976239,
+      "tag": "0006_superb_blazing_skull",
+      "breakpoints": true
     }
   ]
 }
