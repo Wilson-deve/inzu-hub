@@ -1,0 +1,27 @@
+meta {
+  name: Register User
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "jean.mugisha@kigaliprime.rw",
+    "password": "Kigali#SecurePassword2026!",
+    "fullName": "Jean Mugisha",
+    "phone": "+250788123456"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    if (res.body.accessToken) bru.setEnvVar("authToken", res.body.accessToken);
+    if (res.body.refreshToken) bru.setEnvVar("refreshToken", res.body.refreshToken);
+  }
+}
