@@ -1,0 +1,15 @@
+meta {
+  name: Accept Workspace Invite
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/invites/{{inviteToken}}/accept
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

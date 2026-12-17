@@ -1,0 +1,15 @@
+meta {
+  name: Get Tenant Workspace
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/tenants/{{tenantId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

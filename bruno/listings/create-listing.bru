@@ -1,0 +1,42 @@
+meta {
+  name: Create Draft Listing
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/listings
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "title": "Gisenyi Lakeview 3BR Apartment",
+    "description": "Modern 3-bedroom apartment near Lake Kivu beach with reliable water, fiber internet, and 24/7 security.",
+    "listingType": "rent",
+    "propertyType": "apartment",
+    "priceRwf": 700000,
+    "bedrooms": 3,
+    "bathrooms": 2,
+    "areaSqm": 125,
+    "district": "Rubavu",
+    "sector": "Gisenyi",
+    "addressText": "Avenue de la Cooperation, Gisenyi, Rubavu",
+    "location": {
+      "lat": -1.7068,
+      "lng": 29.2562
+    },
+    "amenities": ["water", "electricity", "internet", "security"]
+  }
+}
+
+script:post-response {
+  if (res.status === 201 && res.body.id) {
+    bru.setEnvVar("listingId", res.body.id);
+  }
+}

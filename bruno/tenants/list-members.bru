@@ -1,0 +1,19 @@
+meta {
+  name: List Workspace Members
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/tenants/{{tenantId}}/members?limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  limit: 20
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

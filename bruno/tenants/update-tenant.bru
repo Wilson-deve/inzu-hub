@@ -1,0 +1,22 @@
+meta {
+  name: Update Tenant Profile & Deposit
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/v1/tenants/{{tenantId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "defaultDepositRwf": 15000,
+    "phone": "+250788999000"
+  }
+}
