@@ -1,0 +1,21 @@
+meta {
+  name: Update Listing
+  type: http
+  seq: 2
+}
+
+patch {
+  url: {{baseUrl}}/v1/listings/{{listingId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "priceRwf": 750000
+  }
+}

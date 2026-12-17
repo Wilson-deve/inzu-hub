@@ -33,17 +33,8 @@ beforeAll(async () => {
     return;
   }
 
-  const { sql } = await import('drizzle-orm');
-  const { migrate } = await import('drizzle-orm/node-postgres/migrator');
-  const { db } = await import('../src/db/index.js');
-
-  // Serialize migrations across parallel Vitest workers using a session advisory lock
-  await db.execute(sql`SELECT pg_advisory_lock(72839104)`);
-  try {
-    await migrate(db, { migrationsFolder: resolve(process.cwd(), 'drizzle') });
-  } finally {
-    await db.execute(sql`SELECT pg_advisory_unlock(72839104)`);
-  }
+  // Migrations are run once globally in globalSetup.ts
+  // This beforeAll just ensures the database connection is ready
 });
 
 afterAll(async () => {

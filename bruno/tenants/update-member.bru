@@ -1,0 +1,21 @@
+meta {
+  name: Deactivate or Reactivate Member
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/v1/tenants/{{tenantId}}/members/{{memberUserId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "status": "deactivated"
+  }
+}

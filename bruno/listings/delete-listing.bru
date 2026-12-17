@@ -1,0 +1,15 @@
+meta {
+  name: Soft Delete Draft Listing
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/v1/listings/{{listingId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

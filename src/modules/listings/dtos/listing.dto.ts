@@ -4,109 +4,143 @@ export type ListingStatus =
   'draft' | 'pending_review' | 'published' | 'rejected' | 'closed' | 'archived';
 export type ListingSort = 'newest' | 'price_asc' | 'price_desc';
 
+export interface GeoLocationDto {
+  /**
+   * @minimum -2.9
+   * @maximum -1.0
+   */
+  lat: number;
+  /**
+   * @minimum 28.8
+   * @maximum 30.9
+   */
+  lng: number;
+}
+
 export interface CreateListingRequest {
   /**
    * @minLength 5
-   * @maxLength 140
+   * @maxLength 120
    */
   title: string;
   /**
    * @minLength 20
-   * @maxLength 4000
+   * @maxLength 5000
    */
   description: string;
+  listingType: ListingType;
   propertyType: PropertyType;
   /**
-   * Monthly rent in RWF (integer minor units)
+   * Whole RWF (no minor unit)
    * @isInt
-   * @minimum 1000
-   * @maximum 1000000000
+   * @minimum 1
+   * @maximum 100000000000
    */
-  monthlyRentRwf: number;
+  priceRwf: number;
   /**
    * @isInt
    * @minimum 0
-   * @maximum 50
+   * @maximum 20
    */
-  bedrooms: number;
+  bedrooms?: number | null;
   /**
    * @isInt
    * @minimum 0
-   * @maximum 50
+   * @maximum 20
    */
-  bathrooms: number;
+  bathrooms?: number | null;
   /**
-   * @minLength 2
-   * @maxLength 80
+   * @minimum 1
+   * @maximum 1000000
    */
+  areaSqm?: number | null;
   district: string;
   /**
-   * @minLength 2
-   * @maxLength 80
+   * @maxLength 60
    */
-  sector: string;
+  sector?: string | null;
   /**
-   * @minimum -90
-   * @maximum 90
+   * @minLength 5
+   * @maxLength 200
    */
-  latitude: number;
+  addressText: string;
   /**
-   * @minimum -180
-   * @maximum 180
+   * @minimum -2.9
+   * @maximum -1.0
    */
-  longitude: number;
+  lat: number;
+  /**
+   * @minimum 28.8
+   * @maximum 30.9
+   */
+  lng: number;
+  amenities?: string[];
 }
 
 export interface UpdateListingRequest {
   /**
    * @minLength 5
-   * @maxLength 140
+   * @maxLength 120
    */
   title?: string;
   /**
    * @minLength 20
-   * @maxLength 4000
+   * @maxLength 5000
    */
   description?: string;
+  listingType?: ListingType;
   propertyType?: PropertyType;
   /**
    * @isInt
-   * @minimum 1000
-   * @maximum 1000000000
+   * @minimum 1
+   * @maximum 100000000000
    */
-  monthlyRentRwf?: number;
+  priceRwf?: number;
   /**
    * @isInt
    * @minimum 0
-   * @maximum 50
+   * @maximum 20
    */
-  bedrooms?: number;
+  bedrooms?: number | null;
   /**
    * @isInt
    * @minimum 0
-   * @maximum 50
+   * @maximum 20
    */
-  bathrooms?: number;
+  bathrooms?: number | null;
   /**
-   * @minLength 2
-   * @maxLength 80
+   * @minimum 1
+   * @maximum 1000000
    */
+  areaSqm?: number | null;
   district?: string;
   /**
-   * @minLength 2
-   * @maxLength 80
+   * @maxLength 60
    */
-  sector?: string;
+  sector?: string | null;
   /**
-   * @minimum -90
-   * @maximum 90
+   * @minLength 5
+   * @maxLength 200
    */
-  latitude?: number;
+  addressText?: string;
   /**
-   * @minimum -180
-   * @maximum 180
+   * @minimum -2.9
+   * @maximum -1.0
    */
-  longitude?: number;
+  lat?: number;
+  /**
+   * @minimum 28.8
+   * @maximum 30.9
+   */
+  lng?: number;
+  amenities?: string[];
+}
+
+export interface ListingMediaItemDto {
+  id: string;
+  url: string;
+  thumbnailUrl: string | null;
+  position: number;
 }
 
 /**
@@ -250,8 +284,11 @@ export interface ListingSummary {
 }
 
 export interface ListingResponse extends ListingSummary {
+  tenantId: string;
+  createdBy: string;
   description: string;
-  latitude: number;
-  longitude: number;
+  addressText: string;
+  lat: number;
+  lng: number;
   updatedAt: string;
 }

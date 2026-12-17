@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { db } from '../../../src/db/index.js';
+import { tenants } from '../../../src/db/schema/agencies.js';
 import { users } from '../../../src/db/schema/identity.js';
 import { listings } from '../../../src/db/schema/listings.js';
 import { viewingBookings, viewingSlots } from '../../../src/db/schema/viewings.js';
@@ -16,7 +17,20 @@ interface SeedContext {
 
 async function seedListingFixture(): Promise<SeedContext> {
   const suffix = randomUUID().slice(0, 8);
-  const tenantId = randomUUID();
+
+  const [tenant] = await db
+    .insert(tenants)
+    .values({
+      type: 'agency',
+      name: `Test Agency ${suffix}`,
+      slug: `test-agency-${suffix}`,
+      status: 'active',
+    })
+    .returning();
+
+  if (!tenant) {
+    throw new Error('Failed to seed test tenant');
+  }
 
   const [agent, renter1, renter2] = await db
     .insert(users)
@@ -46,7 +60,7 @@ async function seedListingFixture(): Promise<SeedContext> {
   const [listing] = await db
     .insert(listings)
     .values({
-      tenantId,
+      tenantId: tenant.id,
       createdBy: agent.id,
       title: '2BR Apartment in Kimihurura',
       description: 'Modern furnished apartment near Kigali Convention Centre.',
@@ -69,7 +83,7 @@ async function seedListingFixture(): Promise<SeedContext> {
     agentId: agent.id,
     renter1Id: renter1.id,
     renter2Id: renter2.id,
-    tenantId,
+    tenantId: tenant.id,
     listingId: listing.id,
   };
 }
@@ -77,9 +91,10 @@ async function seedListingFixture(): Promise<SeedContext> {
 describe('PostgreSQL viewing constraints', () => {
   const createdListingIds: string[] = [];
   const createdUserIds: string[] = [];
+  const createdTenantIds: string[] = [];
 
   afterEach(async () => {
-    // Delete bookings -> slots -> listings -> users in FK-safe order
+    // Delete bookings -> slots -> listings -> users -> tenants in FK-safe order
     for (const listingId of createdListingIds.splice(0)) {
       await db.delete(viewingBookings).where(eq(viewingBookings.listingId, listingId));
       await db.delete(viewingSlots).where(eq(viewingSlots.listingId, listingId));
@@ -88,12 +103,16 @@ describe('PostgreSQL viewing constraints', () => {
     for (const userId of createdUserIds.splice(0)) {
       await db.delete(users).where(eq(users.id, userId));
     }
+    for (const tenantId of createdTenantIds.splice(0)) {
+      await db.delete(tenants).where(eq(tenants.id, tenantId));
+    }
   });
 
   it('rejects an overlapping slot for the same agent (EXCLUDE USING gist)', async () => {
     const ctx = await seedListingFixture();
     createdListingIds.push(ctx.listingId);
     createdUserIds.push(ctx.agentId, ctx.renter1Id, ctx.renter2Id);
+    createdTenantIds.push(ctx.tenantId);
 
     // Slot 1: 10:00 -> 11:00 UTC
     await db.insert(viewingSlots).values({

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/index.js';
+import { tenants } from '../../src/db/schema/agencies.js';
 import { users } from '../../src/db/schema/identity.js';
 import { listings } from '../../src/db/schema/listings.js';
 import { createTestApp } from '../setup.js';
@@ -27,7 +28,7 @@ interface SearchResponseBody {
 
 describe('SearchController (/v1/listings & /v1/listings/nearby) — Supertest per filter', () => {
   const suffix = randomUUID().slice(0, 8);
-  const tenantId = randomUUID();
+  let tenantId = '';
   let creatorId = '';
   const seededIds: string[] = [];
 
@@ -35,6 +36,22 @@ describe('SearchController (/v1/listings & /v1/listings/nearby) — Supertest pe
   const origin = { lat: -1.9546, lng: 30.0897 };
 
   beforeAll(async () => {
+    // First create a tenant
+    const [tenant] = await db
+      .insert(tenants)
+      .values({
+        type: 'agency',
+        name: `Search Test Agency ${suffix}`,
+        slug: `search-test-agency-${suffix}`,
+        status: 'active',
+      })
+      .returning();
+
+    if (!tenant) {
+      throw new Error('Failed to seed test tenant');
+    }
+    tenantId = tenant.id;
+
     const [user] = await db
       .insert(users)
       .values({

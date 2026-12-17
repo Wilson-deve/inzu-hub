@@ -1,0 +1,22 @@
+meta {
+  name: Invite Agent to Workspace
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/tenants/{{tenantId}}/invites
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "email": "agent.gisenyi@rubavurealty.rw",
+    "role": "agent"
+  }
+}

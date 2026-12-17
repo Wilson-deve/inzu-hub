@@ -2,10 +2,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 
+export type ContextTenantRole = 'admin' | 'agent';
+
 export interface RequestContextStore {
   requestId: string;
   userId?: string;
   tenantId?: string;
+  tenantRole?: ContextTenantRole;
 }
 
 const REQUEST_ID_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
@@ -41,7 +44,11 @@ export function getContext(): RequestContextStore | undefined {
 /**
  * Enriches the active context after JWT authentication or tenant resolution succeeds.
  */
-export function setContextUser(user: { userId: string; tenantId?: string }): void {
+export function setContextUser(user: {
+  userId: string;
+  tenantId?: string;
+  tenantRole?: ContextTenantRole;
+}): void {
   const store = storage.getStore();
   if (!store) {
     return;
@@ -49,6 +56,9 @@ export function setContextUser(user: { userId: string; tenantId?: string }): voi
   store.userId = user.userId;
   if (user.tenantId !== undefined) {
     store.tenantId = user.tenantId;
+  }
+  if (user.tenantRole !== undefined) {
+    store.tenantRole = user.tenantRole;
   }
 }
 

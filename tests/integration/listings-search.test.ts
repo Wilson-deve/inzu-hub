@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/index.js';
+import { tenants } from '../../src/db/schema/agencies.js';
 import { users } from '../../src/db/schema/identity.js';
 import { listings } from '../../src/db/schema/listings.js';
 import { ListingRepository } from '../../src/modules/listings/repositories/listing.repository.js';
 
 describe('ListingRepository search & nearby', () => {
   const repo = new ListingRepository();
-  const tenantId = randomUUID();
+  let tenantId = '';
   const suffix = randomUUID().slice(0, 8);
   let creatorId = '';
   const seededIds: string[] = [];
@@ -17,6 +18,21 @@ describe('ListingRepository search & nearby', () => {
   const origin = { lat: -1.9546, lng: 30.0897 };
 
   beforeAll(async () => {
+    const [tenant] = await db
+      .insert(tenants)
+      .values({
+        type: 'agency',
+        name: `Search Test Agency ${suffix}`,
+        slug: `search-test-agency-${suffix}`,
+        status: 'active',
+      })
+      .returning();
+
+    if (!tenant) {
+      throw new Error('Failed to seed tenant');
+    }
+    tenantId = tenant.id;
+
     const [user] = await db
       .insert(users)
       .values({
@@ -142,6 +158,9 @@ describe('ListingRepository search & nearby', () => {
     }
     if (creatorId) {
       await db.delete(users).where(eq(users.id, creatorId));
+    }
+    if (tenantId) {
+      await db.delete(tenants).where(eq(tenants.id, tenantId));
     }
   });
 

@@ -14,10 +14,33 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { db, type DbOrTx } from '../../../db/index.js';
-import { listings, type Listing } from '../../../db/schema/listings.js';
+import { listings, type Listing, type NewListing } from '../../../db/schema/listings.js';
 import { ValidationError } from '../../../shared/errors/index.js';
 import { buildPage, decodeCursor, type Page } from '../../../shared/utils/pagination.js';
 import type { ListingSearchFilters, ListingSort } from '../dtos/listing.dto.js';
+
+export type UpdateListingDbPatch = Partial<
+  Pick<
+    NewListing,
+    | 'title'
+    | 'description'
+    | 'listingType'
+    | 'propertyType'
+    | 'priceRwf'
+    | 'bedrooms'
+    | 'bathrooms'
+    | 'areaSqm'
+    | 'district'
+    | 'sector'
+    | 'addressText'
+    | 'location'
+    | 'amenities'
+    | 'status'
+    | 'fingerprint'
+    | 'publishedAt'
+    | 'updatedAt'
+  >
+>;
 
 export interface NearbyListing extends Listing {
   distanceMeters: number;
@@ -231,6 +254,84 @@ export class ListingRepository {
       sortValue: item.distanceMeters,
       id: item.id,
     }));
+  }
+
+  /**
+   * Inserts a new listing scoped to the caller's tenant.
+   */
+  public async insert(data: NewListing, executor: DbOrTx = db): Promise<Listing> {
+    const [created] = await executor.insert(listings).values(data).returning();
+    if (!created) {
+      throw new Error('Failed to insert listing record');
+    }
+    return { ...created };
+  }
+
+  /**
+   * Fetches a non-deleted listing only if it belongs to `tenantId`.
+   */
+  public async findByIdForTenant(
+    id: string,
+    tenantId: string,
+    executor: DbOrTx = db,
+  ): Promise<Listing | null> {
+    const [found] = await executor
+      .select()
+      .from(listings)
+      .where(and(eq(listings.id, id), eq(listings.tenantId, tenantId), isNull(listings.deletedAt)))
+      .limit(1);
+
+    return found ? { ...found } : null;
+  }
+
+  /**
+   * Public lookup by ID (returns only published, non-deleted listings).
+   */
+  public async findPublishedById(id: string, executor: DbOrTx = db): Promise<Listing | null> {
+    const [found] = await executor
+      .select()
+      .from(listings)
+      .where(and(eq(listings.id, id), eq(listings.status, 'published'), isNull(listings.deletedAt)))
+      .limit(1);
+
+    return found ? { ...found } : null;
+  }
+
+  /**
+   * Updates a non-deleted listing scoped strictly to `(id, tenantId)`.
+   */
+  public async update(
+    id: string,
+    tenantId: string,
+    patch: UpdateListingDbPatch,
+    executor: DbOrTx = db,
+  ): Promise<Listing | null> {
+    const [updated] = await executor
+      .update(listings)
+      .set({
+        ...patch,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(listings.id, id), eq(listings.tenantId, tenantId), isNull(listings.deletedAt)))
+      .returning();
+
+    return updated ? { ...updated } : null;
+  }
+
+  /**
+   * Soft-deletes a listing scoped strictly to `(id, tenantId)` by setting `deleted_at`.
+   */
+  public async softDelete(id: string, tenantId: string, executor: DbOrTx = db): Promise<boolean> {
+    const [deleted] = await executor
+      .update(listings)
+      .set({
+        deletedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(listings.id, id), eq(listings.tenantId, tenantId), isNull(listings.deletedAt)))
+      .returning({ id: listings.id });
+
+    return deleted !== undefined;
   }
 }
 
