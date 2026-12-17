@@ -9,6 +9,7 @@ export interface RequestContextStore {
   userId?: string;
   tenantId?: string;
   tenantRole?: ContextTenantRole;
+  ip?: string;
 }
 
 const REQUEST_ID_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
@@ -71,7 +72,15 @@ export const requestContextMiddleware: RequestHandler = (req, res, next) => {
   req.headers['x-request-id'] = requestId;
   res.setHeader('X-Request-Id', requestId);
 
-  runWithContext({ requestId }, () => {
-    next();
-  });
+  const clientIp = typeof req.ip === 'string' && req.ip.length > 0 ? req.ip : undefined;
+
+  runWithContext(
+    {
+      requestId,
+      ...(clientIp !== undefined ? { ip: clientIp } : {}),
+    },
+    () => {
+      next();
+    },
+  );
 };

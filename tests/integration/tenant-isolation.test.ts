@@ -8,6 +8,7 @@ import { db } from '../../src/db/index.js';
 import { tenantMembers, tenants } from '../../src/db/schema/agencies.js';
 import { users } from '../../src/db/schema/identity.js';
 import { listings } from '../../src/db/schema/listings.js';
+import { tokenService } from '../../src/modules/identity/services/token.service.js';
 import { createTestApp } from '../setup.js';
 
 interface OpenApiSpec {
@@ -28,6 +29,9 @@ interface OpenApiSpec {
  * - `tenantScoped: false` routes are user-scoped/onboarding endpoints (e.g. creating a tenant or accepting an invite).
  */
 const KNOWN_PRIVATE_ROUTES: Record<string, { tenantScoped: boolean }> = {
+  'GET /me': { tenantScoped: false },
+  'PATCH /me': { tenantScoped: false },
+  'POST /auth/logout': { tenantScoped: false },
   'POST /tenants': { tenantScoped: false },
   'GET /tenants/{id}': { tenantScoped: true },
   'PATCH /tenants/{id}': { tenantScoped: true },
@@ -264,12 +268,17 @@ describe('Tenant Isolation (TEN-05)', () => {
     ];
 
     for (const caller of tenantACallers) {
+      // Sign a real JWT token for the caller
+      const accessToken = await tokenService.signAccessToken({
+        id: caller.userId,
+        systemRole: 'user',
+      });
+
       for (const testCase of CROSS_TENANT_CASES) {
         const url = testCase.buildPath(tenantBId, tenantBAgentId, tenantBListingId);
         let req = request(app)
           [testCase.method](url)
-          .set('Authorization', `Bearer test-token-${caller.userId}`)
-          .set('x-test-user-id', caller.userId)
+          .set('Authorization', `Bearer ${accessToken}`)
           // Attempt to spoof Tenant B's ID in a header to prove tenantScope ignores headers
           .set('X-Tenant-Id', tenantBId);
 

@@ -6,14 +6,19 @@ import {
   Patch,
   Path,
   Post,
+  Request,
   Route,
   Security,
   SuccessResponse,
   Tags,
 } from 'tsoa';
+import type { Request as ExpressRequest } from 'express';
 import { getContext } from '../../../shared/context/request-context.js';
 import { ERROR_CODES, ForbiddenError } from '../../../shared/errors/index.js';
-import { requireTenantRole } from '../../../shared/middlewares/tenantScope.js';
+import {
+  getAuthenticatedUser,
+  requireTenantRole,
+} from '../../../shared/middlewares/tenantScope.js';
 import type {
   CreateTenantRequest,
   TenantResponse,
@@ -40,9 +45,19 @@ export class AgencyController extends Controller {
   @Get('/{id}')
   @Security('jwt')
   @Middlewares(requireTenantRole('admin', 'agent'))
-  public async getTenant(@Path() id: string): Promise<TenantResponse> {
+  public async getTenant(
+    @Path() id: string,
+    @Request() req: ExpressRequest,
+  ): Promise<TenantResponse> {
+    const user = getAuthenticatedUser(req);
+
+    // Platform admins can view any tenant (admin oversight)
+    if (user.systemRole === 'platform_admin') {
+      return agencyService.get(id);
+    }
+
+    // TEN-05: Cross-tenant isolation check for regular users
     const ctx = getContext();
-    // TEN-05: Cross-tenant isolation check
     if (!ctx || !ctx.tenantId) {
       throw new ForbiddenError('Tenant context required', ERROR_CODES.FORBIDDEN);
     }

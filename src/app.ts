@@ -11,6 +11,7 @@ import { ERROR_CODES, NotFoundError } from './shared/errors/index.js';
 import { createHealthRouter, type HealthCheckDeps } from './shared/health/health.routes.js';
 import { errorHandler } from './shared/middlewares/errorHandler.js';
 import { requestLogger } from './shared/middlewares/requestLogger.js';
+import { loginRateLimiter, registerRateLimiter } from './shared/middlewares/rateLimiter.js';
 
 function loadSwaggerDocument(): Record<string, unknown> {
   const specPath = resolve(process.cwd(), 'src/generated/swagger.json');
@@ -53,6 +54,10 @@ export function createApp(healthDeps: HealthCheckDeps = {}): Express {
 
   // 7. JSON body parser with strict 100kb payload cap
   app.use(express.json({ limit: '100kb' }));
+
+  // 7b. Auth rate limiters (Week 4 in-memory store; replaced with Redis store in Week 6)
+  app.use('/v1/auth/login', loginRateLimiter);
+  app.use('/v1/auth/register', registerRateLimiter);
 
   // 8. Auto-generated TSOA routes (/v1/*)
   RegisterRoutes(app);

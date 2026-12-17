@@ -1,0 +1,22 @@
+meta {
+  name: Update Current User Profile
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/me
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "fullName": "Jean M. Mugisha",
+    "phone": "+250788654321"
+  }
+}
