@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { tenants } from './agencies.js';
 import { users } from './identity.js';
 import { listings } from './listings.js';
 
@@ -37,8 +38,9 @@ export const viewingSlots = pgTable(
     listingId: uuid('listing_id')
       .notNull()
       .references(() => listings.id, { onDelete: 'cascade' }),
-    // Week 3: add .references(() => tenants.id, { onDelete: "cascade" }) once tenants table exists
-    tenantId: uuid('tenant_id').notNull(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
     agentId: uuid('agent_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
@@ -67,8 +69,9 @@ export const viewingBookings = pgTable(
     listingId: uuid('listing_id')
       .notNull()
       .references(() => listings.id, { onDelete: 'restrict' }),
-    // Week 3: add .references(() => tenants.id, { onDelete: "cascade" }) once tenants table exists
-    tenantId: uuid('tenant_id').notNull(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
     renterId: uuid('renter_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),

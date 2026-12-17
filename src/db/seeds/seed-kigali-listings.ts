@@ -1,18 +1,29 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../index.js';
+import { tenants, type NewTenant } from '../schema/agencies.js';
 import { users, type NewUser } from '../schema/identity.js';
 import { listings, type NewListing } from '../schema/listings.js';
 import type { PropertyType } from '../../modules/listings/index.js';
 import { AMENITIES, type Amenity } from '../../shared/constants/rwanda.js';
 
-export const SEED_TENANTS = [
+const SEED_TENANTS: NewTenant[] = [
   {
     id: '11111111-1111-4111-8111-111111111101',
+    type: 'agency',
     name: 'Kigali Prime Estates',
+    slug: 'kigali-prime-estates',
+    phone: '+250788900001',
+    email: 'info@kigaliprime.rw',
+    status: 'active',
   },
   {
     id: '11111111-1111-4111-8111-111111111102',
+    type: 'agency',
     name: 'Nyandungu & Gasabo Properties',
+    slug: 'nyandungu-gasabo-properties',
+    phone: '+250788900002',
+    email: 'info@gasaboproperties.rw',
+    status: 'active',
   },
 ] as const;
 
@@ -153,7 +164,7 @@ function buildKigaliListings(): NewListing[] {
 
     const tenant = SEED_TENANTS[i % SEED_TENANTS.length];
     const agent = SEED_USERS[1 + (i % 3)]; // Agents Jean, Claire, or Eric
-    if (!tenant || !agent?.id) {
+    if (!tenant?.id || !agent?.id) {
       throw new Error('Missing tenant or agent seed fixture');
     }
 
@@ -215,9 +226,13 @@ export interface SeedSummary {
 export async function seedKigaliListings(): Promise<SeedSummary> {
   // Idempotent reset: truncate dependent tables cleanly before re-seeding
   await db.execute(
-    sql`TRUNCATE TABLE "viewing_bookings", "viewing_slots", "listing_media", "listings", "users" RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE "viewing_bookings", "viewing_slots", "listing_media", "listings", "tenant_invites", "tenant_members", "tenants", "users" RESTART IDENTITY CASCADE`,
   );
 
+  const insertedTenants = await db
+    .insert(tenants)
+    .values(SEED_TENANTS)
+    .returning({ id: tenants.id });
   const insertedUsers = await db.insert(users).values(SEED_USERS).returning({ id: users.id });
   const kigaliRows = buildKigaliListings();
   const insertedListings = await db
@@ -226,7 +241,7 @@ export async function seedKigaliListings(): Promise<SeedSummary> {
     .returning({ id: listings.id });
 
   return {
-    tenants: SEED_TENANTS.length,
+    tenants: insertedTenants.length,
     users: insertedUsers.length,
     listings: insertedListings.length,
   };

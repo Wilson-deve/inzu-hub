@@ -13,6 +13,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { tenants } from './agencies.js';
 import { users } from './identity.js';
 
 export const listingTypeEnum = pgEnum('listing_type', ['rent', 'sale']);
@@ -111,8 +112,9 @@ export const listings = pgTable(
   'listings',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    // Week 3: add .references(() => tenants.id, { onDelete: "cascade" }) once tenants table exists
-    tenantId: uuid('tenant_id').notNull(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
