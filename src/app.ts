@@ -68,7 +68,16 @@ export function createApp(healthDeps: HealthCheckDeps = {}): Express {
   // 9. Swagger UI OpenAPI docs at /docs (disabled or kept internal in production if desired)
   if (env.NODE_ENV !== 'production') {
     const swaggerDoc = loadSwaggerDocument();
-    app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc));
+    app.use(
+      '/docs',
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerDoc, {
+        swaggerOptions: {
+          // Show the server selector and use the first server by default
+          tryItOutEnabled: true,
+        },
+      }),
+    );
   }
 
   // 10. 404 Not Found handler for unmatched routes
