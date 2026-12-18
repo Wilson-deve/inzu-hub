@@ -8,6 +8,7 @@ import { db } from '../../src/db/index.js';
 import { tenantMembers, tenants } from '../../src/db/schema/agencies.js';
 import { users } from '../../src/db/schema/identity.js';
 import { listings } from '../../src/db/schema/listings.js';
+import { viewingSlots } from '../../src/db/schema/viewings.js';
 import { tokenService } from '../../src/modules/identity/services/token.service.js';
 import { createTestApp } from '../setup.js';
 
@@ -42,6 +43,16 @@ const KNOWN_PRIVATE_ROUTES: Record<string, { tenantScoped: boolean }> = {
   'POST /listings': { tenantScoped: false },
   'PATCH /listings/{id}': { tenantScoped: true },
   'DELETE /listings/{id}': { tenantScoped: true },
+  'POST /listings/{id}/slots': { tenantScoped: true },
+  'POST /listings/{id}/submit': { tenantScoped: true },
+  'POST /listings/{id}/close': { tenantScoped: true },
+  'DELETE /slots/{id}': { tenantScoped: true },
+  'GET /bookings': { tenantScoped: false },
+  'GET /bookings/{id}': { tenantScoped: false },
+  'GET /admin/listings': { tenantScoped: false },
+  'POST /admin/listings/{id}/approve': { tenantScoped: false },
+  'POST /admin/listings/{id}/reject': { tenantScoped: false },
+  'POST /admin/tenants/{id}/verify': { tenantScoped: false },
 };
 
 function discoverJwtRoutesFromSwagger(): string[] {
@@ -64,7 +75,12 @@ function discoverJwtRoutesFromSwagger(): string[] {
 interface PrivateRouteCase {
   signature: string;
   method: 'get' | 'post' | 'patch' | 'delete';
-  buildPath: (tenantBId: string, tenantBAgentUserId: string, tenantBListingId?: string) => string;
+  buildPath: (
+    tenantBId: string,
+    tenantBAgentUserId: string,
+    tenantBListingId?: string,
+    tenantBSlotId?: string,
+  ) => string;
   body?: Record<string, unknown>;
 }
 
@@ -111,6 +127,36 @@ const CROSS_TENANT_CASES: PrivateRouteCase[] = [
     buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
       `/v1/listings/${tenantBListingId ?? ''}`,
   },
+  {
+    signature: 'POST /listings/{id}/slots',
+    method: 'post',
+    buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
+      `/v1/listings/${tenantBListingId ?? ''}/slots`,
+    body: {
+      startsAt: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+      endsAt: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+    },
+  },
+  {
+    signature: 'POST /listings/{id}/submit',
+    method: 'post',
+    buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
+      `/v1/listings/${tenantBListingId ?? ''}/submit`,
+    body: {},
+  },
+  {
+    signature: 'POST /listings/{id}/close',
+    method: 'post',
+    buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
+      `/v1/listings/${tenantBListingId ?? ''}/close`,
+    body: { reason: 'rented' },
+  },
+  {
+    signature: 'DELETE /slots/{id}',
+    method: 'delete',
+    buildPath: (_tenantBId, _tenantBAgentUserId, _tenantBListingId, tenantBSlotId) =>
+      `/v1/slots/${tenantBSlotId ?? '00000000-0000-0000-0000-000000000000'}`,
+  },
 ];
 
 describe('Tenant Isolation (TEN-05)', () => {
@@ -124,6 +170,7 @@ describe('Tenant Isolation (TEN-05)', () => {
   let tenantBAdminId = '';
   let tenantBAgentId = '';
   let tenantBListingId = '';
+  let tenantBSlotId = '';
 
   beforeAll(async () => {
     const insertedUsers = await db
@@ -222,9 +269,37 @@ describe('Tenant Isolation (TEN-05)', () => {
       throw new Error('Failed to seed Tenant B listing');
     }
     tenantBListingId = listing.id;
+
+    // Update the listing to published status so we can create a viewing slot
+    await db.update(listings).set({ status: 'published' }).where(eq(listings.id, tenantBListingId));
+
+    // Create a viewing slot for Tenant B
+    const startsAt = new Date(Date.now() + 10 * 60 * 60 * 1000); // 10 hours ahead
+    const endsAt = new Date(startsAt.getTime() + 60 * 60 * 1000); // 1 hour duration
+
+    const [slot] = await db
+      .insert(viewingSlots)
+      .values({
+        listingId: tenantBListingId,
+        tenantId: tenantBId,
+        agentId: tenantBAgentId,
+        startsAt,
+        endsAt,
+        depositRwf: 15_000,
+        status: 'open',
+      })
+      .returning({ id: viewingSlots.id });
+
+    if (!slot) {
+      throw new Error('Failed to seed Tenant B viewing slot');
+    }
+    tenantBSlotId = slot.id;
   });
 
   afterAll(async () => {
+    if (tenantBSlotId) {
+      await db.delete(viewingSlots).where(eq(viewingSlots.id, tenantBSlotId));
+    }
     if (tenantBListingId) {
       await db.delete(listings).where(eq(listings.id, tenantBListingId));
     }
@@ -275,7 +350,7 @@ describe('Tenant Isolation (TEN-05)', () => {
       });
 
       for (const testCase of CROSS_TENANT_CASES) {
-        const url = testCase.buildPath(tenantBId, tenantBAgentId, tenantBListingId);
+        const url = testCase.buildPath(tenantBId, tenantBAgentId, tenantBListingId, tenantBSlotId);
         let req = request(app)
           [testCase.method](url)
           .set('Authorization', `Bearer ${accessToken}`)
@@ -288,9 +363,14 @@ describe('Tenant Isolation (TEN-05)', () => {
 
         const res = await req;
 
+        // DELETE /slots/{id} returns 409 when the slot belongs to another tenant
+        // (conflating "wrong tenant" with "has active booking" to avoid information leakage)
+        const allowedStatuses =
+          testCase.signature === 'DELETE /slots/{id}' ? [403, 404, 409] : [403, 404];
+
         expect(
-          [403, 404],
-          `Expected 403 or 404 for ${caller.label} calling ${testCase.signature} (${url}), got ${String(res.status)}`,
+          allowedStatuses,
+          `Expected ${allowedStatuses.join(' or ')} for ${caller.label} calling ${testCase.signature} (${url}), got ${String(res.status)}`,
         ).toContain(res.status);
         expect(res.status).not.toBe(200);
       }

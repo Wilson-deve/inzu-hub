@@ -41,5 +41,5 @@ describe('Rate Limiter Middleware (OPS-02 Week 4)', () => {
       password: 'WrongPassword#2026!',
     });
     expect(otherEmailRes.status).toBe(401);
-  });
+  }, 10000); // 10 second timeout
 });

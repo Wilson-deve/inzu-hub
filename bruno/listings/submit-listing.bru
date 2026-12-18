@@ -1,0 +1,21 @@
+meta {
+  name: Submit Listing for Review
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/submit
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "confirmDuplicate": false
+  }
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Approve Pending Listing
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/listings/{{listingId}}/approve
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "note": "Verified listing details, location pin, and pricing."
+  }
+}

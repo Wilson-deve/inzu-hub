@@ -1,0 +1,21 @@
+meta {
+  name: Close Published Listing
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/close
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "reason": "rented"
+  }
+}

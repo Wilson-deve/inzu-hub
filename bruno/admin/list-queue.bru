@@ -1,0 +1,20 @@
+meta {
+  name: List Moderation Queue
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/admin/listings?status=pending_review&limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  status: pending_review
+  limit: 20
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
