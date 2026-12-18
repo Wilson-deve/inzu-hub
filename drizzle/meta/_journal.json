@@ -50,6 +50,13 @@
       "when": 1797497976239,
       "tag": "0006_superb_blazing_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797584982352,
+      "tag": "0007_smiling_micromacro",
+      "breakpoints": true
     }
   ]
 }

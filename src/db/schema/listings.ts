@@ -42,6 +42,8 @@ export const mediaStatusEnum = pgEnum('media_status', [
   'failed',
 ]);
 
+export const reviewDecisionEnum = pgEnum('review_decision', ['approved', 'rejected']);
+
 export interface GeoPoint {
   lng: number;
   lat: number;
@@ -180,6 +182,31 @@ export const listingMedia = pgTable(
   (table) => [index('listing_media_listing_position_idx').on(table.listingId, table.position)],
 );
 
+export const listingReviews = pgTable(
+  'listing_reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    listingId: uuid('listing_id')
+      .notNull()
+      .references(() => listings.id, { onDelete: 'cascade' }),
+    reviewerId: uuid('reviewer_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    decision: reviewDecisionEnum('decision').notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('listing_reviews_listing_created_at_idx').on(table.listingId, table.createdAt),
+    check(
+      'listing_reviews_reason_required_on_reject',
+      sql`${table.decision} <> 'rejected' OR (${table.reason} IS NOT NULL AND length(trim(${table.reason})) > 0)`,
+    ),
+  ],
+);
+
+export type ListingReview = typeof listingReviews.$inferSelect;
+export type NewListingReview = typeof listingReviews.$inferInsert;
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type ListingMedia = typeof listingMedia.$inferSelect;

@@ -96,6 +96,26 @@ export const viewingBookings = pgTable(
   ],
 );
 
+export const bookingStatusHistory = pgTable(
+  'booking_status_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => viewingBookings.id, { onDelete: 'cascade' }),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status').notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('booking_status_history_booking_created_at_idx').on(table.bookingId, table.createdAt),
+  ],
+);
+
+export type BookingStatusHistoryEntry = typeof bookingStatusHistory.$inferSelect;
+export type NewBookingStatusHistoryEntry = typeof bookingStatusHistory.$inferInsert;
 export type ViewingSlot = typeof viewingSlots.$inferSelect;
 export type NewViewingSlot = typeof viewingSlots.$inferInsert;
 export type ViewingBooking = typeof viewingBookings.$inferSelect;
