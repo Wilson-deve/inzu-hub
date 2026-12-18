@@ -22,6 +22,8 @@ import {
 import type {
   CreateListingRequest,
   ListingResponse,
+  SubmitListingRequest,
+  CloseListingRequest,
   UpdateListingRequest,
 } from '../dtos/listing.dto.js';
 import { listingService } from '../services/listing.service.js';
@@ -85,5 +87,31 @@ export class ListingController extends Controller {
   public async remove(@Path() id: string): Promise<void> {
     await listingService.remove(id);
     this.setStatus(204);
+  }
+
+  /**
+   * Submit a draft or rejected listing for review (auto-publishes if tenant is verified).
+   */
+  @Post('/{id}/submit')
+  @Security('jwt')
+  @Middlewares(requireTenantRole('admin', 'agent'))
+  public async submit(
+    @Path() id: string,
+    @Body() body?: SubmitListingRequest,
+  ): Promise<ListingResponse> {
+    return listingService.submit(id, body);
+  }
+
+  /**
+   * Close a published listing (cancels open viewing slots and active bookings).
+   */
+  @Post('/{id}/close')
+  @Security('jwt')
+  @Middlewares(requireTenantRole('admin', 'agent'))
+  public async close(
+    @Path() id: string,
+    @Body() body: CloseListingRequest,
+  ): Promise<ListingResponse> {
+    return listingService.close(id, body);
   }
 }
