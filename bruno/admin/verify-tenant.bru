@@ -1,0 +1,15 @@
+meta {
+  name: Verify Tenant Workspace
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/tenants/{{tenantId}}/verify
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}

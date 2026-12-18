@@ -3,6 +3,15 @@ export type PropertyType = 'house' | 'apartment' | 'room' | 'land' | 'commercial
 export type ListingStatus =
   'draft' | 'pending_review' | 'published' | 'rejected' | 'closed' | 'archived';
 export type ListingSort = 'newest' | 'price_asc' | 'price_desc';
+export type CloseListingReason = 'rented' | 'sold' | 'withdrawn';
+
+export interface SubmitListingRequest {
+  confirmDuplicate?: boolean;
+}
+
+export interface CloseListingRequest {
+  reason: CloseListingReason;
+}
 
 export interface GeoLocationDto {
   /**
@@ -291,4 +300,24 @@ export interface ListingResponse extends ListingSummary {
   lat: number;
   lng: number;
   updatedAt: string;
+}
+
+export interface AdminListListingsQuery {
+  status?: ListingStatus;
+  tenantId?: string;
+  /**
+   * @isInt
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+  cursor?: string;
+}
+
+export interface ApproveListingRequest {
+  /**
+   * Optional moderation note (<= 300 chars)
+   * @maxLength 300
+   */
+  note?: string;
 }

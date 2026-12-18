@@ -333,6 +333,27 @@ export class ListingRepository {
 
     return deleted !== undefined;
   }
+
+  public async findDuplicateByFingerprint(
+    fingerprint: string,
+    excludeListingId: string,
+    executor: DbOrTx = db,
+  ): Promise<{ id: string } | null> {
+    const [match] = await executor
+      .select({ id: listings.id })
+      .from(listings)
+      .where(
+        and(
+          eq(listings.fingerprint, fingerprint),
+          sql`${listings.id} <> ${excludeListingId}::uuid`,
+          inArray(listings.status, ['pending_review', 'published']),
+          isNull(listings.deletedAt),
+        ),
+      )
+      .limit(1);
+
+    return match ? { id: match.id } : null;
+  }
 }
 
 export const listingRepository = new ListingRepository();

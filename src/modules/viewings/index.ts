@@ -6,4 +6,5 @@ export type {
   SlotResponse,
   SlotStatus,
 } from './dtos/booking.dto.js';
-export { bookingService } from './services/booking.service.js';
+export { bookingReadService } from './services/booking-read.service.js';
+export { slotRepository } from './repositories/slot.repository.js';

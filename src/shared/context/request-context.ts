@@ -7,6 +7,7 @@ export type ContextTenantRole = 'admin' | 'agent';
 export interface RequestContextStore {
   requestId: string;
   userId?: string;
+  systemRole?: 'user' | 'platform_admin';
   tenantId?: string;
   tenantRole?: ContextTenantRole;
   ip?: string;
@@ -47,6 +48,7 @@ export function getContext(): RequestContextStore | undefined {
  */
 export function setContextUser(user: {
   userId: string;
+  systemRole?: 'user' | 'platform_admin';
   tenantId?: string;
   tenantRole?: ContextTenantRole;
 }): void {
@@ -55,6 +57,9 @@ export function setContextUser(user: {
     return;
   }
   store.userId = user.userId;
+  if (user.systemRole !== undefined) {
+    store.systemRole = user.systemRole;
+  }
   if (user.tenantId !== undefined) {
     store.tenantId = user.tenantId;
   }

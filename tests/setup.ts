@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 import type { Express } from 'express';
-import { afterAll, beforeAll, expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 import type { HealthCheckDeps } from '../src/shared/health/health.routes.js';
 
 loadDotenv({
@@ -27,15 +27,35 @@ async function getDatabaseUrlForThisTestFile(): Promise<string | undefined> {
   return env.DATABASE_URL;
 }
 
-beforeAll(async () => {
+/**
+ * Truncates all application tables in FK-safe order between integration tests.
+ */
+export async function resetDatabase(): Promise<void> {
   const dbUrl = await getDatabaseUrlForThisTestFile();
   if (!dbUrl) {
     return;
   }
 
-  // Migrations are run once globally in globalSetup.ts
-  // This beforeAll just ensures the database connection is ready
-});
+  const { sql } = await import('drizzle-orm');
+  const { db } = await import('../src/db/index.js');
+
+  await db.execute(sql`
+    TRUNCATE TABLE
+      "booking_status_history",
+      "viewing_bookings",
+      "viewing_slots",
+      "listing_reviews",
+      "listing_media",
+      "listings",
+      "tenant_invites",
+      "tenant_members",
+      "tenants",
+      "audit_log",
+      "refresh_tokens",
+      "users"
+    RESTART IDENTITY CASCADE
+  `);
+}
 
 afterAll(async () => {
   const dbUrl = await getDatabaseUrlForThisTestFile();

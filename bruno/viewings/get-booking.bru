@@ -1,0 +1,15 @@
+meta {
+  name: Get Viewing Booking Detail & History
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/bookings/{{bookingId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

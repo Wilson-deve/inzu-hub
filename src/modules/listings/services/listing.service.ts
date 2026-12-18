@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
+import { and, eq, inArray } from 'drizzle-orm';
+import { db, type DbOrTx } from '../../../db/index.js';
+import { tenants } from '../../../db/schema/agencies.js';
 import type { Listing } from '../../../db/schema/listings.js';
+import { viewingBookings, viewingSlots } from '../../../db/schema/viewings.js';
 import {
   AMENITIES,
   DISTRICTS,
@@ -14,17 +18,90 @@ import {
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
+  UnprocessableError,
   ValidationError,
 } from '../../../shared/errors/index.js';
+import { InvalidTransitionError, transition } from '../domain/listing.state-machine.js';
 import type {
+  CloseListingRequest,
   CreateListingRequest,
   ListingResponse,
+  SubmitListingRequest,
   UpdateListingRequest,
 } from '../dtos/listing.dto.js';
 import {
   ListingRepository,
   type UpdateListingDbPatch,
 } from '../repositories/listing.repository.js';
+
+export type TransactionRunner = <T>(fn: (tx: DbOrTx) => Promise<T>) => Promise<T>;
+
+export interface ListingLifecycleDeps {
+  isTenantVerified(tenantId: string, tx: DbOrTx): Promise<boolean>;
+  cancelOpenSlotsForListing(tenantId: string, listingId: string, tx: DbOrTx): Promise<void>;
+  cancelConfirmedBookingsForListing(
+    tenantId: string,
+    listingId: string,
+    actorId: string,
+    reason: string,
+    tx: DbOrTx,
+  ): Promise<void>;
+  /**
+   * Week 7: checks `listing_media` where `status = 'ready'`.
+   * Until Week 7 media upload is wired, returns `null` (skip photo count check).
+   */
+  countReadyPhotos?(listingId: string, tx: DbOrTx): Promise<number | null>;
+}
+
+const defaultLifecycleDeps: ListingLifecycleDeps = {
+  async isTenantVerified(tenantId: string, tx: DbOrTx): Promise<boolean> {
+    const [row] = await tx
+      .select({ verifiedAt: tenants.verifiedAt })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    return row?.verifiedAt !== null && row?.verifiedAt !== undefined;
+  },
+
+  async cancelOpenSlotsForListing(tenantId: string, listingId: string, tx: DbOrTx): Promise<void> {
+    await tx
+      .update(viewingSlots)
+      .set({ status: 'cancelled' })
+      .where(
+        and(
+          eq(viewingSlots.tenantId, tenantId),
+          eq(viewingSlots.listingId, listingId),
+          eq(viewingSlots.status, 'open'),
+        ),
+      );
+  },
+
+  async cancelConfirmedBookingsForListing(
+    tenantId: string,
+    listingId: string,
+    actorId: string,
+    reason: string,
+    tx: DbOrTx,
+  ): Promise<void> {
+    const now = new Date();
+    // Cancel active held/confirmed bookings; full refund + notice hooks attach here in Week 7/9
+    await tx
+      .update(viewingBookings)
+      .set({
+        status: 'cancelled',
+        cancelledBy: actorId,
+        cancelReason: `Listing closed (${reason})`,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(viewingBookings.tenantId, tenantId),
+          eq(viewingBookings.listingId, listingId),
+          inArray(viewingBookings.status, ['held', 'confirmed']),
+        ),
+      );
+  },
+};
 
 function computeFingerprint(addressText: string, district: string, priceRwf: number): string {
   const normalizedAddress = `${district.trim().toLowerCase()}|${addressText.trim().toLowerCase()}`;
@@ -63,7 +140,12 @@ export function toListingResponse(row: Listing): ListingResponse {
 }
 
 export class ListingService {
-  constructor(private readonly repo: ListingRepository = new ListingRepository()) {}
+  constructor(
+    private readonly repo: ListingRepository = new ListingRepository(),
+    private readonly lifecycleDeps: ListingLifecycleDeps = defaultLifecycleDeps,
+    private readonly runInTransaction: TransactionRunner = <T>(fn: (tx: DbOrTx) => Promise<T>) =>
+      db.transaction(fn),
+  ) {}
 
   private requireTenantActor(): {
     tenantId: string;
@@ -270,6 +352,176 @@ export class ListingService {
     if (!deleted) {
       throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
     }
+  }
+
+  /**
+   * LST-03: Submits a draft or rejected listing for review.
+   * - Validates completeness (price > 0, valid location, description >= 20 chars, >= 3 ready photos from Week 7).
+   * - Checks for duplicate fingerprint unless `confirmDuplicate: true`.
+   * - Transitions via state machine (`draft|rejected -> pending_review`), and auto-publishes
+   *   (`pending_review -> published`) when `tenant.verifiedAt` is set.
+   */
+  public async submit(id: string, input: SubmitListingRequest = {}): Promise<ListingResponse> {
+    const actor = this.requireTenantActor();
+
+    return this.runInTransaction(async (tx) => {
+      const existing = await this.repo.findByIdForTenant(id, actor.tenantId, tx);
+      if (!existing) {
+        throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
+      }
+
+      if (actor.tenantRole === 'agent' && existing.createdBy !== actor.userId) {
+        throw new ForbiddenError(
+          'Agents can only submit listings they created',
+          ERROR_CODES.FORBIDDEN,
+        );
+      }
+
+      // 1. Validate state machine transition first (`draft` or `rejected` -> `pending_review`)
+      let nextStatus: 'pending_review' | 'published';
+      try {
+        const transitioned = transition(existing.status, 'SUBMIT');
+        if (transitioned !== 'pending_review') {
+          throw new ConflictError(
+            `Unexpected target status '${transitioned}'`,
+            ERROR_CODES.INVALID_TRANSITION,
+          );
+        }
+        nextStatus = transitioned;
+      } catch (err: unknown) {
+        if (err instanceof InvalidTransitionError) {
+          throw new ConflictError(err.message, ERROR_CODES.INVALID_TRANSITION, {
+            currentStatus: existing.status,
+            event: 'SUBMIT',
+          });
+        }
+        throw err;
+      }
+
+      // 2. Check completeness -> 422 INCOMPLETE_LISTING { missing: [...] }
+      const missing: string[] = [];
+      if (!Number.isFinite(existing.priceRwf) || existing.priceRwf <= 0) {
+        missing.push('priceRwf');
+      }
+      if (!isWithinRwandaBounds(existing.location.lat, existing.location.lng)) {
+        missing.push('location');
+      }
+      if (existing.description.trim().length < 20) {
+        missing.push('description');
+      }
+      if (this.lifecycleDeps.countReadyPhotos) {
+        const readyPhotos = await this.lifecycleDeps.countReadyPhotos(existing.id, tx);
+        if (readyPhotos !== null && readyPhotos < 3) {
+          missing.push('photos');
+        }
+      }
+
+      if (missing.length > 0) {
+        throw new UnprocessableError(
+          'Listing is missing required fields before submission',
+          ERROR_CODES.INCOMPLETE_LISTING,
+          { missing },
+        );
+      }
+
+      // 3. Duplicate fingerprint check unless `confirmDuplicate === true`
+      if (!input.confirmDuplicate) {
+        const duplicate = await this.repo.findDuplicateByFingerprint(
+          existing.fingerprint,
+          existing.id,
+          tx,
+        );
+        if (duplicate) {
+          throw new ConflictError(
+            'A similar listing already exists',
+            ERROR_CODES.POSSIBLE_DUPLICATE,
+            { matchId: duplicate.id },
+          );
+        }
+      }
+
+      // 4. Verified tenants auto-publish immediately (`pending_review -> published`)
+      const isVerified = await this.lifecycleDeps.isTenantVerified(actor.tenantId, tx);
+      let publishedAt = existing.publishedAt;
+      if (isVerified) {
+        nextStatus = transition(nextStatus, 'APPROVE') as 'published';
+        publishedAt = publishedAt ?? new Date();
+      }
+
+      const updated = await this.repo.update(
+        id,
+        actor.tenantId,
+        {
+          status: nextStatus,
+          ...(publishedAt !== null ? { publishedAt } : {}),
+        },
+        tx,
+      );
+
+      if (!updated) {
+        throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
+      }
+
+      return toListingResponse(updated);
+    });
+  }
+
+  /**
+   * LST-08: Closes a published listing (`published -> closed`), cancels all open viewing slots,
+   * and cancels active confirmed/held bookings inside the same transaction.
+   */
+  public async close(id: string, input: CloseListingRequest): Promise<ListingResponse> {
+    const actor = this.requireTenantActor();
+
+    return this.runInTransaction(async (tx) => {
+      const existing = await this.repo.findByIdForTenant(id, actor.tenantId, tx);
+      if (!existing) {
+        throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
+      }
+
+      if (actor.tenantRole === 'agent' && existing.createdBy !== actor.userId) {
+        throw new ForbiddenError(
+          'Agents can only close listings they created',
+          ERROR_CODES.FORBIDDEN,
+        );
+      }
+
+      let nextStatus: 'closed';
+      try {
+        const transitioned = transition(existing.status, 'CLOSE');
+        if (transitioned !== 'closed') {
+          throw new ConflictError(
+            `Unexpected target status '${transitioned}'`,
+            ERROR_CODES.INVALID_TRANSITION,
+          );
+        }
+        nextStatus = transitioned;
+      } catch (err: unknown) {
+        if (err instanceof InvalidTransitionError) {
+          throw new ConflictError(err.message, ERROR_CODES.INVALID_TRANSITION, {
+            currentStatus: existing.status,
+            event: 'CLOSE',
+          });
+        }
+        throw err;
+      }
+
+      const updated = await this.repo.update(id, actor.tenantId, { status: nextStatus }, tx);
+      if (!updated) {
+        throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
+      }
+
+      await this.lifecycleDeps.cancelOpenSlotsForListing(actor.tenantId, id, tx);
+      await this.lifecycleDeps.cancelConfirmedBookingsForListing(
+        actor.tenantId,
+        id,
+        actor.userId,
+        input.reason,
+        tx,
+      );
+
+      return toListingResponse(updated);
+    });
   }
 }
 

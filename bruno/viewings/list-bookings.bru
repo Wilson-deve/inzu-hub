@@ -1,0 +1,26 @@
+meta {
+  name: List Viewing Bookings
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/bookings?scope=tenant&limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  scope: tenant
+  limit: 20
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items?.[0]?.id) {
+    bru.setEnvVar("bookingId", res.body.items[0].id);
+  }
+}

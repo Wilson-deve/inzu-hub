@@ -1,0 +1,21 @@
+meta {
+  name: Reject Pending Listing
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/admin/listings/{{listingId}}/reject
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminToken}}
+}
+
+body:json {
+  {
+    "reason": "Uploaded photos are unclear and the map pin does not match the stated sector."
+  }
+}

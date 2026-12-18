@@ -51,7 +51,7 @@ export async function expressAuthentication(
   };
 
   (request as AuthenticatedRequest).user = authenticatedUser;
-  setContextUser({ userId: user.id });
+  setContextUser({ userId: user.id, systemRole: user.systemRole });
 
   return authenticatedUser;
 }
