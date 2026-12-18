@@ -13,6 +13,7 @@ import { tokenService } from '../../src/modules/identity/services/token.service.
 import { createTestApp } from '../setup.js';
 
 interface OpenApiSpec {
+  servers?: Array<{ url: string; description?: string }>;
   paths?: Record<
     string,
     Record<
@@ -30,29 +31,29 @@ interface OpenApiSpec {
  * - `tenantScoped: false` routes are user-scoped/onboarding endpoints (e.g. creating a tenant or accepting an invite).
  */
 const KNOWN_PRIVATE_ROUTES: Record<string, { tenantScoped: boolean }> = {
-  'GET /me': { tenantScoped: false },
-  'PATCH /me': { tenantScoped: false },
-  'POST /auth/logout': { tenantScoped: false },
-  'POST /tenants': { tenantScoped: false },
-  'GET /tenants/{id}': { tenantScoped: true },
-  'PATCH /tenants/{id}': { tenantScoped: true },
-  'GET /tenants/{id}/members': { tenantScoped: true },
-  'PATCH /tenants/{id}/members/{userId}': { tenantScoped: true },
-  'POST /tenants/{id}/invites': { tenantScoped: true },
-  'POST /invites/{token}/accept': { tenantScoped: false },
-  'POST /listings': { tenantScoped: false },
-  'PATCH /listings/{id}': { tenantScoped: true },
-  'DELETE /listings/{id}': { tenantScoped: true },
-  'POST /listings/{id}/slots': { tenantScoped: true },
-  'POST /listings/{id}/submit': { tenantScoped: true },
-  'POST /listings/{id}/close': { tenantScoped: true },
-  'DELETE /slots/{id}': { tenantScoped: true },
-  'GET /bookings': { tenantScoped: false },
-  'GET /bookings/{id}': { tenantScoped: false },
-  'GET /admin/listings': { tenantScoped: false },
-  'POST /admin/listings/{id}/approve': { tenantScoped: false },
-  'POST /admin/listings/{id}/reject': { tenantScoped: false },
-  'POST /admin/tenants/{id}/verify': { tenantScoped: false },
+  'GET /v1/me': { tenantScoped: false },
+  'PATCH /v1/me': { tenantScoped: false },
+  'POST /v1/auth/logout': { tenantScoped: false },
+  'POST /v1/tenants': { tenantScoped: false },
+  'GET /v1/tenants/{id}': { tenantScoped: true },
+  'PATCH /v1/tenants/{id}': { tenantScoped: true },
+  'GET /v1/tenants/{id}/members': { tenantScoped: true },
+  'PATCH /v1/tenants/{id}/members/{userId}': { tenantScoped: true },
+  'POST /v1/tenants/{id}/invites': { tenantScoped: true },
+  'POST /v1/invites/{token}/accept': { tenantScoped: false },
+  'POST /v1/listings': { tenantScoped: false },
+  'PATCH /v1/listings/{id}': { tenantScoped: true },
+  'DELETE /v1/listings/{id}': { tenantScoped: true },
+  'POST /v1/listings/{id}/slots': { tenantScoped: true },
+  'POST /v1/listings/{id}/submit': { tenantScoped: true },
+  'POST /v1/listings/{id}/close': { tenantScoped: true },
+  'DELETE /v1/slots/{id}': { tenantScoped: true },
+  'GET /v1/bookings': { tenantScoped: false },
+  'GET /v1/bookings/{id}': { tenantScoped: false },
+  'GET /v1/admin/listings': { tenantScoped: false },
+  'POST /v1/admin/listings/{id}/approve': { tenantScoped: false },
+  'POST /v1/admin/listings/{id}/reject': { tenantScoped: false },
+  'POST /v1/admin/tenants/{id}/verify': { tenantScoped: false },
 };
 
 function discoverJwtRoutesFromSwagger(): string[] {
@@ -60,11 +61,16 @@ function discoverJwtRoutesFromSwagger(): string[] {
   const spec = JSON.parse(readFileSync(specPath, 'utf-8')) as OpenApiSpec;
   const discovered: string[] = [];
 
+  // Extract basePath from servers array (OpenAPI 3.0 standard)
+  const basePath = spec.servers?.[0]?.url ?? '';
+
   for (const [pathKey, methods] of Object.entries(spec.paths ?? {})) {
     for (const [method, operation] of Object.entries(methods)) {
       const hasJwt = operation.security?.some((sec) => 'jwt' in sec) ?? false;
       if (hasJwt) {
-        discovered.push(`${method.toUpperCase()} ${pathKey}`);
+        // Combine server basePath with path key
+        const fullPath = basePath + pathKey;
+        discovered.push(`${method.toUpperCase()} ${fullPath}`);
       }
     }
   }
@@ -86,49 +92,49 @@ interface PrivateRouteCase {
 
 const CROSS_TENANT_CASES: PrivateRouteCase[] = [
   {
-    signature: 'GET /tenants/{id}',
+    signature: 'GET /v1/tenants/{id}',
     method: 'get',
     buildPath: (tenantBId) => `/v1/tenants/${tenantBId}`,
   },
   {
-    signature: 'PATCH /tenants/{id}',
+    signature: 'PATCH /v1/tenants/{id}',
     method: 'patch',
     buildPath: (tenantBId) => `/v1/tenants/${tenantBId}`,
     body: { name: 'Hijacked Tenant Name' },
   },
   {
-    signature: 'GET /tenants/{id}/members',
+    signature: 'GET /v1/tenants/{id}/members',
     method: 'get',
     buildPath: (tenantBId) => `/v1/tenants/${tenantBId}/members`,
   },
   {
-    signature: 'PATCH /tenants/{id}/members/{userId}',
+    signature: 'PATCH /v1/tenants/{id}/members/{userId}',
     method: 'patch',
     buildPath: (tenantBId, tenantBAgentUserId) =>
       `/v1/tenants/${tenantBId}/members/${tenantBAgentUserId}`,
     body: { status: 'deactivated' },
   },
   {
-    signature: 'POST /tenants/{id}/invites',
+    signature: 'POST /v1/tenants/{id}/invites',
     method: 'post',
     buildPath: (tenantBId) => `/v1/tenants/${tenantBId}/invites`,
     body: { email: 'intruder@inzuhub.rw', role: 'agent' },
   },
   {
-    signature: 'PATCH /listings/{id}',
+    signature: 'PATCH /v1/listings/{id}',
     method: 'patch',
     buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
       `/v1/listings/${tenantBListingId ?? ''}`,
     body: { title: 'Hijacked Listing Title' },
   },
   {
-    signature: 'DELETE /listings/{id}',
+    signature: 'DELETE /v1/listings/{id}',
     method: 'delete',
     buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
       `/v1/listings/${tenantBListingId ?? ''}`,
   },
   {
-    signature: 'POST /listings/{id}/slots',
+    signature: 'POST /v1/listings/{id}/slots',
     method: 'post',
     buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
       `/v1/listings/${tenantBListingId ?? ''}/slots`,
@@ -138,21 +144,21 @@ const CROSS_TENANT_CASES: PrivateRouteCase[] = [
     },
   },
   {
-    signature: 'POST /listings/{id}/submit',
+    signature: 'POST /v1/listings/{id}/submit',
     method: 'post',
     buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
       `/v1/listings/${tenantBListingId ?? ''}/submit`,
     body: {},
   },
   {
-    signature: 'POST /listings/{id}/close',
+    signature: 'POST /v1/listings/{id}/close',
     method: 'post',
     buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
       `/v1/listings/${tenantBListingId ?? ''}/close`,
     body: { reason: 'rented' },
   },
   {
-    signature: 'DELETE /slots/{id}',
+    signature: 'DELETE /v1/slots/{id}',
     method: 'delete',
     buildPath: (_tenantBId, _tenantBAgentUserId, _tenantBListingId, tenantBSlotId) =>
       `/v1/slots/${tenantBSlotId ?? '00000000-0000-0000-0000-000000000000'}`,
