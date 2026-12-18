@@ -1,6 +1,4 @@
-import { and, eq } from 'drizzle-orm';
 import { db, type DbOrTx } from '../../../db/index.js';
-import { viewingSlots } from '../../../db/schema/viewings.js';
 import {
   ERROR_CODES,
   ForbiddenError,
@@ -8,6 +6,7 @@ import {
   UnprocessableError,
   ValidationError,
 } from '../../../shared/errors/index.js';
+import { slotRepository } from '../../viewings/index.js';
 import type { Page } from '../../../shared/utils/pagination.js';
 import type { TenantMemberResponse, UpdateMemberRequest } from '../dtos/agency.dto.js';
 import { MemberRepository, type TenantMemberWithUser } from '../repositories/member.repository.js';
@@ -20,16 +19,7 @@ export type CancelAgentSlotsFn = (
 ) => Promise<void>;
 
 const defaultCancelAgentSlots: CancelAgentSlotsFn = async (tenantId, agentUserId, tx) => {
-  await tx
-    .update(viewingSlots)
-    .set({ status: 'cancelled' })
-    .where(
-      and(
-        eq(viewingSlots.tenantId, tenantId),
-        eq(viewingSlots.agentId, agentUserId),
-        eq(viewingSlots.status, 'open'),
-      ),
-    );
+  await slotRepository.cancelOpenByAgent(tenantId, agentUserId, tx);
 };
 
 function toMemberResponse(row: TenantMemberWithUser): TenantMemberResponse {

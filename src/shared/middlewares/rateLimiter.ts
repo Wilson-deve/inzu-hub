@@ -31,33 +31,37 @@ function extractNormalizedEmail(req: Request): string {
 }
 
 /**
- * Login limiter: 5 attempts per minute per IP + normalized email.
+ * Creates a login rate limiter: 5 attempts per minute per IP + normalized email.
  * Replaced by a shared Redis store in Week 6 (OPS-02).
  */
-export const loginRateLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  limit: 5,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  keyGenerator: (req: Request): string => {
-    return `${normalizeClientIp(req)}:${extractNormalizedEmail(req)}`;
-  },
-  handler: (req: Request, res: Response): void => {
-    sendRateLimitResponse(req, res, 'Too many login attempts; please try again in 1 minute');
-  },
-});
+export function createLoginRateLimiter() {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req: Request): string => {
+      return `${normalizeClientIp(req)}:${extractNormalizedEmail(req)}`;
+    },
+    handler: (req: Request, res: Response): void => {
+      sendRateLimitResponse(req, res, 'Too many login attempts; please try again in 1 minute');
+    },
+  });
+}
 
 /**
- * Registration limiter: 10 attempts per hour per IP.
+ * Creates a registration rate limiter: 10 attempts per hour per IP.
  * Replaced by a shared Redis store in Week 6 (OPS-02).
  */
-export const registerRateLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  keyGenerator: (req: Request): string => normalizeClientIp(req),
-  handler: (req: Request, res: Response): void => {
-    sendRateLimitResponse(req, res, 'Too many registration attempts; please try again later');
-  },
-});
+export function createRegisterRateLimiter() {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req: Request): string => normalizeClientIp(req),
+    handler: (req: Request, res: Response): void => {
+      sendRateLimitResponse(req, res, 'Too many registration attempts; please try again later');
+    },
+  });
+}
