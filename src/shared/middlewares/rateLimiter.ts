@@ -192,10 +192,13 @@ export function getSearchRateLimiter(): ReturnType<typeof rateLimit> {
 }
 
 export function getHoldsRateLimiter(): ReturnType<typeof rateLimit> {
-  if (!_holdsRateLimiter) {
-    throw new Error('Rate limiters not initialized. Call initializeRateLimiters() first.');
-  }
-  return _holdsRateLimiter;
+  // Return a middleware that lazily gets the actual limiter
+  return ((req, res, next) => {
+    if (!_holdsRateLimiter) {
+      throw new Error('Rate limiters not initialized. Call initializeRateLimiters() first.');
+    }
+    return _holdsRateLimiter(req, res, next);
+  }) as ReturnType<typeof rateLimit>;
 }
 
 export function getRegisterRateLimiter(): ReturnType<typeof rateLimit> {
