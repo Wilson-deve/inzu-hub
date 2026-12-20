@@ -4,6 +4,7 @@ import { db, type DbOrTx } from '../../../db/index.js';
 import { tenants } from '../../../db/schema/agencies.js';
 import type { Listing } from '../../../db/schema/listings.js';
 import { viewingBookings, viewingSlots } from '../../../db/schema/viewings.js';
+import { invalidateListingsSearchCache } from '../../../shared/cache/redis.js';
 import {
   AMENITIES,
   DISTRICTS,
@@ -322,6 +323,11 @@ export class ListingService {
       throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
     }
 
+    // Invalidate search cache when editing a published listing
+    if (existing.status === 'published') {
+      await invalidateListingsSearchCache();
+    }
+
     return toListingResponse(updated);
   }
 
@@ -462,7 +468,14 @@ export class ListingService {
         throw new NotFoundError(`Listing ${id} not found`, ERROR_CODES.NOT_FOUND, { id });
       }
 
-      return toListingResponse(updated);
+      const response = toListingResponse(updated);
+
+      // Invalidate search cache when auto-publishing for verified tenants
+      if (updated.status === 'published') {
+        await invalidateListingsSearchCache();
+      }
+
+      return response;
     });
   }
 
@@ -520,7 +533,12 @@ export class ListingService {
         tx,
       );
 
-      return toListingResponse(updated);
+      const response = toListingResponse(updated);
+
+      // Invalidate search cache when closing a published listing
+      await invalidateListingsSearchCache();
+
+      return response;
     });
   }
 }

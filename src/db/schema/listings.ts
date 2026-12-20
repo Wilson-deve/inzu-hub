@@ -8,6 +8,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -205,6 +206,25 @@ export const listingReviews = pgTable(
   ],
 );
 
+export const savedListings = pgTable(
+  'saved_listings',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    listingId: uuid('listing_id')
+      .notNull()
+      .references(() => listings.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'saved_listings_pk', columns: [table.userId, table.listingId] }),
+    index('saved_listings_user_created_at_idx').on(table.userId, table.createdAt),
+  ],
+);
+
+export type SavedListing = typeof savedListings.$inferSelect;
+export type NewSavedListing = typeof savedListings.$inferInsert;
 export type ListingReview = typeof listingReviews.$inferSelect;
 export type NewListingReview = typeof listingReviews.$inferInsert;
 export type Listing = typeof listings.$inferSelect;

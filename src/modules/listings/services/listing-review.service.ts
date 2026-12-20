@@ -1,5 +1,6 @@
 import { db, type DbOrTx } from '../../../db/index.js';
 import type { ListingReview } from '../../../db/schema/listings.js';
+import { invalidateListingsSearchCache } from '../../../shared/cache/redis.js';
 import { getContext } from '../../../shared/context/request-context.js';
 import {
   ConflictError,
@@ -192,10 +193,15 @@ export class ListingReviewService {
         tx,
       );
 
-      return {
+      const response = {
         listing: toListingResponse(updatedListing),
         review: mapReview(review),
       };
+
+      // Invalidate search cache after approving (pending_review -> published)
+      await invalidateListingsSearchCache();
+
+      return response;
     });
   }
 
