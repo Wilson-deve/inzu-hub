@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { closeDb, db } from './db/index.js';
 import { logger } from './shared/middlewares/requestLogger.js';
+import { checkRedis, closeRedis } from './shared/cache/redis.js';
 // import { sql } from 'drizzle-orm/sql/sql';
 import { sql } from 'drizzle-orm';
 
@@ -13,12 +14,29 @@ interface ShutdownDeps {
   closeRedis?: () => Promise<void>;
 }
 
-function startServer(): void {
-  // Infrastructure dependency will be wired here in Week 6 (Redis)
-  const shutdownDeps: ShutdownDeps = { closeDb };
+async function startServer(): Promise<void> {
+  const shutdownDeps: ShutdownDeps = { closeDb, closeRedis };
+
+  // Connect to Redis before creating the app (rate limiters need Redis at initialization)
+  const { redis } = await import('./shared/cache/redis.js');
+  if (redis.status === 'wait') {
+    logger.info('Connecting to Redis...');
+    await redis.connect();
+    logger.info('Redis connected');
+  }
+
+  // Initialize rate limiters now that Redis is connected
+  const { initializeRateLimiters } = await import('./shared/middlewares/rateLimiter.js');
+  initializeRateLimiters();
+  logger.info('Rate limiters initialized');
 
   const app = createApp({
-    // checkRedis will be passed here in Week 6
+    checkRedis: async () => {
+      const isHealthy = await checkRedis();
+      if (!isHealthy) {
+        throw new Error('Redis health check failed');
+      }
+    },
     checkDb: async () => {
       await db.execute(sql`SELECT 1`);
     },
@@ -92,4 +110,4 @@ function startServer(): void {
   });
 }
 
-startServer();
+void startServer();
