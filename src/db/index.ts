@@ -6,7 +6,7 @@ import * as schema from './schema/index.js';
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  max: 10,
+  max: 60,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
 });
