@@ -12,8 +12,9 @@ import { createHealthRouter, type HealthCheckDeps } from './shared/health/health
 import { errorHandler } from './shared/middlewares/errorHandler.js';
 import { requestLogger } from './shared/middlewares/requestLogger.js';
 import {
-  createLoginRateLimiter,
-  createRegisterRateLimiter,
+  getLoginRateLimiter,
+  getRegisterRateLimiter,
+  getSearchRateLimiter,
 } from './shared/middlewares/rateLimiter.js';
 
 function loadSwaggerDocument(): Record<string, unknown> {
@@ -58,9 +59,11 @@ export function createApp(healthDeps: HealthCheckDeps = {}): Express {
   // 7. JSON body parser with strict 100kb payload cap
   app.use(express.json({ limit: '100kb' }));
 
-  // 7b. Auth rate limiters (Week 4 in-memory store; replaced with Redis store in Week 6)
-  app.use('/v1/auth/login', createLoginRateLimiter());
-  app.use('/v1/auth/register', createRegisterRateLimiter());
+  // 7b. Auth rate limiters
+  app.use('/v1/auth/login', getLoginRateLimiter());
+  app.use('/v1/auth/register', getRegisterRateLimiter());
+  app.get('/v1/listings', getSearchRateLimiter());
+  app.get('/v1/listings/nearby', getSearchRateLimiter());
 
   // 8. Auto-generated TSOA routes (/v1/*)
   RegisterRoutes(app);

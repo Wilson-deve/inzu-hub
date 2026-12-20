@@ -57,6 +57,13 @@
       "when": 1797584982352,
       "tag": "0007_smiling_micromacro",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797773769119,
+      "tag": "0008_worried_warstar",
+      "breakpoints": true
     }
   ]
 }

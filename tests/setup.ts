@@ -64,10 +64,21 @@ afterAll(async () => {
   }
 
   const { closeDb } = await import('../src/db/index.js');
-  await closeDb();
+  const { closeRedis } = await import('../src/shared/cache/redis.js');
+
+  await Promise.all([closeDb(), closeRedis()]);
 });
 
 export async function createTestApp(healthDeps: HealthCheckDeps = {}): Promise<Express> {
+  // Connect to Redis and initialize rate limiters before creating the app
+  const { redis } = await import('../src/shared/cache/redis.js');
+  if (redis.status === 'wait') {
+    await redis.connect();
+  }
+
+  const { initializeRateLimiters } = await import('../src/shared/middlewares/rateLimiter.js');
+  initializeRateLimiters();
+
   const { createApp } = await import('../src/app.js');
   return createApp(healthDeps);
 }

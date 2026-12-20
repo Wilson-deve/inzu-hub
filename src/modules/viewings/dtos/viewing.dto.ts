@@ -129,3 +129,10 @@ export interface ViewingBookingDetailResponse extends BookingListItemResponse {
   updatedAt: string;
   history: BookingHistoryItemDto[];
 }
+
+export interface HoldSlotResponse {
+  bookingId: string;
+  status: 'held';
+  holdExpiresAt: string;
+  depositRwf: number;
+}

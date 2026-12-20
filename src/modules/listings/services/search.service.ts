@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { env } from '../../../config/env.js';
 import type { Listing } from '../../../db/schema/listings.js';
 import {
@@ -17,6 +18,7 @@ import type {
   SearchListingsQuery,
 } from '../dtos/listing.dto.js';
 import { ListingRepository, type NearbyListing } from '../repositories/listing.repository.js';
+import { cacheGet, cacheSet, getListingsCacheVersion } from '../../../shared/cache/redis.js';
 
 export type ListingRowWithThumb = (Listing | NearbyListing) & {
   thumbKey?: string | null;
@@ -29,6 +31,25 @@ const VALID_PROPERTY_TYPES: readonly PropertyType[] = [
   'land',
   'commercial',
 ];
+
+const SEARCH_CACHE_TTL_SECONDS = 60;
+
+function sha1NormalizedPayload(payload: Record<string, unknown>): string {
+  const sortedKeys = Object.keys(payload).sort();
+  const canonical: Record<string, unknown> = {};
+  for (const key of sortedKeys) {
+    const val = payload[key];
+    if (val !== undefined) {
+      canonical[key] = Array.isArray(val) ? [...(val as unknown[])].sort() : val;
+    }
+  }
+  return createHash('sha1').update(JSON.stringify(canonical), 'utf8').digest('hex');
+}
+
+function roundToDecimals(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
 
 function parseCsv(raw?: string): string[] | undefined {
   if (!raw || raw.trim().length === 0) {
@@ -161,12 +182,30 @@ export class SearchService {
 
     this.validateCommonFilters(filters, limit);
 
-    const page = await this.repo.search(filters, sort, query.cursor, limit);
+    const version = await getListingsCacheVersion();
+    const digest = sha1NormalizedPayload({
+      ...filters,
+      ...(filters.q !== undefined ? { q: filters.q.trim().toLowerCase() } : {}),
+      ...(filters.sector !== undefined ? { sector: filters.sector.trim().toLowerCase() } : {}),
+      sort,
+      cursor: query.cursor,
+      limit,
+    });
+    const cacheKey = `listings:search:${version}:${digest}`;
 
-    return {
+    const cached = await cacheGet<Page<ListingSummary>>(cacheKey);
+    if (cached !== null) {
+      return cached;
+    }
+
+    const page = await this.repo.search(filters, sort, query.cursor, limit);
+    const response: Page<ListingSummary> = {
       items: page.items.map((row) => toListingSummary(row)),
       nextCursor: page.nextCursor,
     };
+
+    await cacheSet(cacheKey, response, SEARCH_CACHE_TTL_SECONDS);
+    return response;
   }
 
   public async nearby(query: NearbyListingsQuery): Promise<Page<ListingSummary>> {
@@ -192,6 +231,27 @@ export class SearchService {
       throw new ValidationError('Coordinates must fall within Rwanda bounds');
     }
 
+    // Round coordinates to 3 decimals (~110m grid) and radiusKm to 1 decimal for cache key
+    const roundedLat = roundToDecimals(query.lat, 3);
+    const roundedLng = roundToDecimals(query.lng, 3);
+    const roundedRadiusKm = roundToDecimals(radiusKm, 1);
+
+    const version = await getListingsCacheVersion();
+    const digest = sha1NormalizedPayload({
+      lat: roundedLat,
+      lng: roundedLng,
+      radiusKm: roundedRadiusKm,
+      ...filters,
+      cursor: query.cursor,
+      limit,
+    });
+    const cacheKey = `listings:nearby:${version}:${digest}`;
+
+    const cached = await cacheGet<Page<ListingSummary>>(cacheKey);
+    if (cached !== null) {
+      return cached;
+    }
+
     const radiusMeters = Math.round(radiusKm * 1000);
     const page = await this.repo.nearby(
       query.lat,
@@ -202,10 +262,13 @@ export class SearchService {
       limit,
     );
 
-    return {
+    const response: Page<ListingSummary> = {
       items: page.items.map((row) => toListingSummary(row)),
       nextCursor: page.nextCursor,
     };
+
+    await cacheSet(cacheKey, response, SEARCH_CACHE_TTL_SECONDS);
+    return response;
   }
 }
 

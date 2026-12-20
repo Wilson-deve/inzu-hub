@@ -1,0 +1,19 @@
+meta {
+  name: List My Saved Listings
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/v1/me/saved?limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  limit: 20
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

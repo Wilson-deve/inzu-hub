@@ -1,0 +1,15 @@
+meta {
+  name: Unsave Listing from Favorites
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/save
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
