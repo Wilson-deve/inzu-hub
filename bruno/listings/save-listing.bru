@@ -1,0 +1,15 @@
+meta {
+  name: Save Listing to Favorites
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/save
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
