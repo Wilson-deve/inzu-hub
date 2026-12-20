@@ -1,0 +1,79 @@
+name: Nightly Concurrency Stress Test
+
+on:
+  schedule:
+    # Runs nightly at 02:00 UTC (04:00 CAT)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  concurrency-100x:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: inzuhub
+          POSTGRES_PASSWORD: inzuhub_test_password
+          POSTGRES_DB: inzuhub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U inzuhub -d inzuhub_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      PORT: '3000'
+      DATABASE_URL: postgres://inzuhub:inzuhub_test_password@localhost:5432/inzuhub_test
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: nightly_ci_jwt_access_secret_minimum_32_characters_long
+      ACCESS_TOKEN_TTL_SECONDS: '900'
+      REFRESH_TOKEN_TTL_DAYS: '30'
+      HOLD_TTL_SECONDS: '600'
+      S3_ENDPOINT: http://localhost:9000
+      S3_BUCKET: inzuhub-media
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      MOMO_WEBHOOK_SECRET: nightly_ci_momo_webhook_secret_32_chars_min
+      CORS_ORIGINS: http://localhost:3000
+      LOG_LEVEL: silent
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate TSOA routes & OpenAPI spec
+        run: pnpm tsoa:gen
+
+      - name: Run 50-user double-booking concurrency test 100 times
+        env:
+          CONCURRENCY_REPEATS: '99'
+        run: pnpm exec vitest run tests/concurrency/double-booking.test.ts
