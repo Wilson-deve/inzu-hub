@@ -1,9 +1,11 @@
-import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { env } from '../../../config/env.js';
 import { db, type DbOrTx } from '../../../db/index.js';
 import { tenantMembers, tenants } from '../../../db/schema/agencies.js';
-import type { User } from '../../../db/schema/identity.js';
+import { passwordResetTokens, type User } from '../../../db/schema/identity.js';
+import { notifications } from '../../../db/schema/notifications.js';
+import { notificationsQueue } from '../../../shared/queue/queues.js';
 import {
   ERROR_CODES,
   ForbiddenError,
@@ -31,6 +33,41 @@ export interface SessionMetadata {
 }
 
 const E164_RWANDA_PHONE_REGEX = /^\+2507[2389]\d{7}$/;
+const THIRTY_MINUTES_MS = 30 * 60 * 1000;
+
+export type SendPasswordResetFn = (params: {
+  userId: string;
+  email: string;
+  rawToken: string;
+  expiresAt: Date;
+}) => Promise<void>;
+
+const defaultSendPasswordReset: SendPasswordResetFn = async ({ userId, rawToken, expiresAt }) => {
+  const dedupeKey = `password-reset:${userId}:${String(expiresAt.getTime())}`;
+  const [inserted] = await db
+    .insert(notifications)
+    .values({
+      userId,
+      channel: 'email',
+      template: 'password-reset',
+      payload: {
+        resetToken: rawToken,
+        expiresAt: expiresAt.toISOString(),
+      },
+      status: 'queued',
+      dedupeKey,
+    })
+    .onConflictDoNothing({ target: notifications.dedupeKey })
+    .returning({ id: notifications.id });
+
+  if (inserted) {
+    await notificationsQueue.add(
+      'deliver-notification',
+      { notificationId: inserted.id, dedupeKey },
+      { jobId: `notif-${inserted.id}` },
+    );
+  }
+};
 
 // Pre-computed dummy Argon2id hash so unknown-email logins still run constant-time verification
 const DUMMY_ARGON2_HASH =
@@ -67,6 +104,7 @@ export class AuthService {
     private readonly refreshTokenRepo: RefreshTokenRepository = new RefreshTokenRepository(),
     private readonly passwordSvc: PasswordService = new PasswordService(),
     private readonly tokenSvc: TokenService = new TokenService(),
+    private readonly sendPasswordReset: SendPasswordResetFn = defaultSendPasswordReset,
   ) {}
 
   private async issueSessionTokens(
@@ -363,6 +401,95 @@ export class AuthService {
       user: toUserProfile(user),
       membership: activeMembership ?? null,
     };
+  }
+
+  /**
+   * IDN-05: Generates a 32-byte single-use reset token (stored as SHA-256 hash, valid 30 min).
+   * Always returns an identical response even when the email is not registered.
+   */
+  public async forgotPassword(email: string): Promise<{ message: string }> {
+    const genericResponse = {
+      message: 'If an account exists with that email, a password reset link has been sent.',
+    };
+
+    const user = await this.userRepo.findByEmail(email);
+    if (!user || user.status !== 'active') {
+      return genericResponse;
+    }
+
+    const rawToken = randomBytes(32).toString('base64url').replace(/=+$/, '');
+    const tokenHash = this.tokenSvc.hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + THIRTY_MINUTES_MS);
+
+    await db.insert(passwordResetTokens).values({
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    });
+
+    await this.sendPasswordReset({
+      userId: user.id,
+      email: user.email,
+      rawToken,
+      expiresAt,
+    });
+
+    return genericResponse;
+  }
+
+  /**
+   * IDN-05: Validates the single-use reset token, updates the user's Argon2id password hash,
+   * marks the token used, and revokes all active refresh tokens for the user.
+   */
+  public async resetPassword(rawToken: string, newPassword: string): Promise<void> {
+    if (!rawToken || rawToken.trim().length === 0) {
+      throw new UnauthorizedError('Invalid or expired reset token', ERROR_CODES.INVALID_TOKEN);
+    }
+
+    // Validate password length & common-password blocklist before touching the token
+    const newPasswordHash = await this.passwordSvc.hash(newPassword);
+    const tokenHash = this.tokenSvc.hashToken(rawToken.trim());
+    const now = new Date();
+
+    await db.transaction(async (tx) => {
+      const [record] = await tx
+        .select()
+        .from(passwordResetTokens)
+        .where(eq(passwordResetTokens.tokenHash, tokenHash))
+        .limit(1);
+
+      if (!record || record.usedAt !== null || record.expiresAt <= now) {
+        throw new UnauthorizedError(
+          'Invalid or expired password reset token',
+          ERROR_CODES.INVALID_TOKEN,
+        );
+      }
+
+      // Atomically claim the single-use token so concurrent replays cannot succeed
+      const [claimed] = await tx
+        .update(passwordResetTokens)
+        .set({ usedAt: now })
+        .where(
+          and(
+            eq(passwordResetTokens.id, record.id),
+            isNull(passwordResetTokens.usedAt),
+            gt(passwordResetTokens.expiresAt, now),
+          ),
+        )
+        .returning({ id: passwordResetTokens.id });
+
+      if (!claimed) {
+        throw new UnauthorizedError(
+          'Password reset token has already been used',
+          ERROR_CODES.INVALID_TOKEN,
+        );
+      }
+
+      await this.userRepo.update(record.userId, { passwordHash: newPasswordHash }, tx);
+
+      // Revoke all active refresh token sessions across all devices
+      await this.refreshTokenRepo.revokeAllForUser(record.userId, tx);
+    });
   }
 }
 export const authService = new AuthService();

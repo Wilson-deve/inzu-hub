@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { db, type DbOrTx } from '../../../db/index.js';
-import { listingMedia, listings, savedListings } from '../../../db/schema/listings.js';
+import { listings, savedListings } from '../../../db/schema/listings.js';
+import { listingMedia } from '../../../db/schema/media.js';
 import { ValidationError } from '../../../shared/errors/index.js';
 import { buildPage, decodeCursor, type Page } from '../../../shared/utils/pagination.js';
 import type { ListingRowWithThumb } from '../services/search.service.js';

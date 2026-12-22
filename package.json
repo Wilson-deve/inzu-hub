@@ -22,7 +22,9 @@
     "docker:down": "docker compose --env-file .env -f docker/docker-compose.dev.yaml down",
     "docker:ps": "docker compose --env-file .env -f docker/docker-compose.dev.yaml ps",
     "docker:logs": "docker compose --env-file .env -f docker/docker-compose.dev.yaml logs -f",
-    "prepare": "husky"
+    "prepare": "husky",
+    "worker:dev": "tsx watch src/worker.ts",
+    "worker:start": "node dist/worker.js"
   },
   "keywords": [],
   "author": "",
@@ -32,13 +34,17 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/s3-request-presigner": "^3.1195.0",
     "@tsoa/runtime": "7.0.0-rc.0",
     "argon2": "^0.45.3",
+    "bullmq": "^6.9.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "handlebars": "^4.7.10",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
     "jose": "^6.3.1",
@@ -46,6 +52,7 @@
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "rate-limit-redis": "^6.0.2",
+    "sharp": "^0.35.6",
     "swagger-ui-express": "^5.0.1",
     "tsoa": "7.0.0-rc.0",
     "zod": "^4.6.7"

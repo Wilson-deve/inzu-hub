@@ -21,10 +21,17 @@ export const envSchema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
 
-  S3_ENDPOINT: z.url('S3_ENDPOINT must be a valid URL'),
-  S3_BUCKET: z.string().min(1, 'S3_BUCKET is required'),
-  S3_ACCESS_KEY: z.string().min(1, 'S3_ACCESS_KEY is required'),
-  S3_SECRET_KEY: z.string().min(32, 'S3_SECRET_KEY must be at least 32 characters long'),
+  S3_ENDPOINT: z.url(),
+  S3_REGION: z.string().min(1).default('auto'),
+  S3_BUCKET: z.string().min(1),
+  S3_PUBLIC_BUCKET: z.string().min(1),
+  S3_PUBLIC_BASE_URL: z.url(),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 
   // MOMO_BASE_URL: z.url('MOMO_BASE_URL must be a valid URL'),
   // MOMO_SUBSCRIPTION_KEY: z

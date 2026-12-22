@@ -1,0 +1,29 @@
+meta {
+  name: Presign Listing Photo Upload
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/media/presign
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "contentType": "image/jpeg",
+    "sizeBytes": 524288
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    if (res.body.mediaId) bru.setEnvVar("mediaId", res.body.mediaId);
+    if (res.body.uploadUrl) bru.setEnvVar("uploadUrl", res.body.uploadUrl);
+  }
+}

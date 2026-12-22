@@ -11,6 +11,8 @@ const validEnv: NodeJS.ProcessEnv = {
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   S3_ENDPOINT: 'http://localhost:9000',
   S3_BUCKET: 'test-bucket',
+  S3_PUBLIC_BUCKET: 'test-public-bucket',
+  S3_PUBLIC_BASE_URL: 'https://cdn.example.com',
   S3_ACCESS_KEY: 'test-access-key',
   S3_SECRET_KEY: 's'.repeat(32),
 };
@@ -45,6 +47,8 @@ describe('parseEnv', () => {
         JWT_ACCESS_SECRET: validEnv.JWT_ACCESS_SECRET,
         S3_ENDPOINT: validEnv.S3_ENDPOINT,
         S3_BUCKET: validEnv.S3_BUCKET,
+        S3_PUBLIC_BUCKET: validEnv.S3_PUBLIC_BUCKET,
+        S3_PUBLIC_BASE_URL: validEnv.S3_PUBLIC_BASE_URL,
         S3_ACCESS_KEY: validEnv.S3_ACCESS_KEY,
         S3_SECRET_KEY: validEnv.S3_SECRET_KEY,
       };

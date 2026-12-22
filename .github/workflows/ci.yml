@@ -55,6 +55,10 @@ jobs:
       S3_BUCKET: inzuhub-test
       S3_ACCESS_KEY: test_minio_access_key
       S3_SECRET_KEY: test_minio_secret_key_at_least_32_chars_long
+      S3_REGION: auto
+      S3_PUBLIC_BUCKET: inzuhub-dev-public
+      S3_PUBLIC_BASE_URL: https://r2.dev
+      S3_FORCE_PATH_STYLE: false
       MOMO_BASE_URL: https://mtn.com
       MOMO_SUBSCRIPTION_KEY: test_momo_subscription_key_32_chars_min
       MOMO_API_USER: test-momo-api-user

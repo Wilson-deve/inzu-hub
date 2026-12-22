@@ -50,6 +50,10 @@ jobs:
       S3_BUCKET: inzuhub-media
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
+      S3_REGION: auto
+      S3_PUBLIC_BUCKET: inzuhub-dev-public
+      S3_PUBLIC_BASE_URL: https://r2.dev
+      S3_FORCE_PATH_STYLE: false
       MOMO_WEBHOOK_SECRET: nightly_ci_momo_webhook_secret_32_chars_min
       CORS_ORIGINS: http://localhost:3000
       LOG_LEVEL: silent

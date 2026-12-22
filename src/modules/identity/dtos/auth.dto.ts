@@ -93,3 +93,23 @@ export interface MeResponse {
   user: UserProfileResponse;
   membership: MeMembershipSummary | null;
 }
+
+export interface ForgotPasswordRequest {
+  /**
+   * @minLength 5
+   * @maxLength 254
+   */
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  /**
+   * @minLength 10
+   */
+  token: string;
+  /**
+   * @minLength 10
+   * @maxLength 128
+   */
+  newPassword: string;
+}

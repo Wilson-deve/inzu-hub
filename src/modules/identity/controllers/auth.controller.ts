@@ -2,10 +2,12 @@ import type { Request as ExpressRequest } from 'express';
 import { Body, Controller, Post, Request, Route, Security, SuccessResponse, Tags } from 'tsoa';
 import type {
   AuthTokensResponse,
+  ForgotPasswordRequest,
   LoginRequest,
   LogoutRequest,
   RefreshRequest,
   RegisterRequest,
+  ResetPasswordRequest,
 } from '../dtos/auth.dto.js';
 import { authService, type SessionMetadata } from '../services/auth.service.js';
 
@@ -52,6 +54,18 @@ export class AuthController extends Controller {
   @SuccessResponse('204', 'No Content')
   public async logout(@Body() body: LogoutRequest): Promise<void> {
     await authService.logout(body.refreshToken);
+    this.setStatus(204);
+  }
+
+  @Post('/forgot')
+  public async forgotPassword(@Body() body: ForgotPasswordRequest): Promise<{ message: string }> {
+    return authService.forgotPassword(body.email);
+  }
+
+  @Post('/reset')
+  @SuccessResponse('204', 'No Content')
+  public async resetPassword(@Body() body: ResetPasswordRequest): Promise<void> {
+    await authService.resetPassword(body.token, body.newPassword);
     this.setStatus(204);
   }
 }
