@@ -34,6 +34,8 @@ import {
   ListingRepository,
   type UpdateListingDbPatch,
 } from '../repositories/listing.repository.js';
+import { mediaRepository } from '../../media/repositories/media.repository.js';
+import { duplicateCheckService, type DuplicateCheckService } from './duplicate-check.service.js';
 
 export type TransactionRunner = <T>(fn: (tx: DbOrTx) => Promise<T>) => Promise<T>;
 
@@ -48,8 +50,7 @@ export interface ListingLifecycleDeps {
     tx: DbOrTx,
   ): Promise<void>;
   /**
-   * Week 7: checks `listing_media` where `status = 'ready'`.
-   * Until Week 7 media upload is wired, returns `null` (skip photo count check).
+   * Checks `listing_media` where `status = 'ready'`.
    */
   countReadyPhotos?(listingId: string, tx: DbOrTx): Promise<number | null>;
 }
@@ -102,6 +103,10 @@ const defaultLifecycleDeps: ListingLifecycleDeps = {
         ),
       );
   },
+
+  async countReadyPhotos(listingId: string, tx: DbOrTx): Promise<number | null> {
+    return mediaRepository.countReadyByListing(listingId, tx);
+  },
 };
 
 function computeFingerprint(addressText: string, district: string, priceRwf: number): string {
@@ -146,6 +151,7 @@ export class ListingService {
     private readonly lifecycleDeps: ListingLifecycleDeps = defaultLifecycleDeps,
     private readonly runInTransaction: TransactionRunner = <T>(fn: (tx: DbOrTx) => Promise<T>) =>
       db.transaction(fn),
+    private readonly duplicateChecker: DuplicateCheckService = duplicateCheckService,
   ) {}
 
   private requireTenantActor(): {
@@ -430,16 +436,12 @@ export class ListingService {
         );
       }
 
-      // 3. Duplicate fingerprint check unless `confirmDuplicate === true`
+      // 3. Duplicate check via PostGIS ST_DWithin(50m), +-10% price, normalized address / pg_trgm title
       if (!input.confirmDuplicate) {
-        const duplicate = await this.repo.findDuplicateByFingerprint(
-          existing.fingerprint,
-          existing.id,
-          tx,
-        );
+        const duplicate = await this.duplicateChecker.findPossibleDuplicate(existing, tx);
         if (duplicate) {
           throw new ConflictError(
-            'A similar listing already exists',
+            'A similar listing already exists nearby',
             ERROR_CODES.POSSIBLE_DUPLICATE,
             { matchId: duplicate.id },
           );
