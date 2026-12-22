@@ -4,7 +4,6 @@ import {
   check,
   customType,
   index,
-  integer,
   numeric,
   pgEnum,
   pgTable,
@@ -34,13 +33,6 @@ export const listingStatusEnum = pgEnum('listing_status', [
   'rejected',
   'closed',
   'archived',
-]);
-
-export const mediaStatusEnum = pgEnum('media_status', [
-  'uploaded',
-  'processing',
-  'ready',
-  'failed',
 ]);
 
 export const reviewDecisionEnum = pgEnum('review_decision', ['approved', 'rejected']);
@@ -164,25 +156,6 @@ export const listings = pgTable(
   ],
 );
 
-export const listingMedia = pgTable(
-  'listing_media',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    listingId: uuid('listing_id')
-      .notNull()
-      .references(() => listings.id, { onDelete: 'cascade' }),
-    storageKey: text('storage_key').notNull(),
-    thumbKey: text('thumb_key'),
-    status: mediaStatusEnum('status').notNull().default('uploaded'),
-    position: smallint('position').notNull().default(0),
-    contentHash: text('content_hash').notNull(),
-    width: integer('width'),
-    height: integer('height'),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [index('listing_media_listing_position_idx').on(table.listingId, table.position)],
-);
-
 export const listingReviews = pgTable(
   'listing_reviews',
   {
@@ -229,5 +202,3 @@ export type ListingReview = typeof listingReviews.$inferSelect;
 export type NewListingReview = typeof listingReviews.$inferInsert;
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
-export type ListingMedia = typeof listingMedia.$inferSelect;
-export type NewListingMedia = typeof listingMedia.$inferInsert;
