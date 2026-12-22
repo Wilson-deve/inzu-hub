@@ -47,6 +47,9 @@ const KNOWN_PRIVATE_ROUTES: Record<string, { tenantScoped: boolean }> = {
   'POST /v1/listings/{id}/slots': { tenantScoped: true },
   'POST /v1/listings/{id}/submit': { tenantScoped: true },
   'POST /v1/listings/{id}/close': { tenantScoped: true },
+  'POST /v1/listings/{id}/media/presign': { tenantScoped: true },
+  'POST /v1/listings/{id}/media/complete': { tenantScoped: true },
+  'DELETE /v1/listings/{id}/media/{mediaId}': { tenantScoped: true },
   'POST /v1/listings/{id}/save': { tenantScoped: false },
   'DELETE /v1/listings/{id}/save': { tenantScoped: false },
   'DELETE /v1/slots/{id}': { tenantScoped: true },
@@ -166,6 +169,26 @@ const CROSS_TENANT_CASES: PrivateRouteCase[] = [
     method: 'delete',
     buildPath: (_tenantBId, _tenantBAgentUserId, _tenantBListingId, tenantBSlotId) =>
       `/v1/slots/${tenantBSlotId ?? '00000000-0000-0000-0000-000000000000'}`,
+  },
+  {
+    signature: 'POST /v1/listings/{id}/media/presign',
+    method: 'post',
+    buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
+      `/v1/listings/${tenantBListingId ?? ''}/media/presign`,
+    body: { contentType: 'image/jpeg', sizeBytes: 1024 },
+  },
+  {
+    signature: 'POST /v1/listings/{id}/media/complete',
+    method: 'post',
+    buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
+      `/v1/listings/${tenantBListingId ?? ''}/media/complete`,
+    body: { mediaId: '00000000-0000-0000-0000-000000000000' },
+  },
+  {
+    signature: 'DELETE /v1/listings/{id}/media/{mediaId}',
+    method: 'delete',
+    buildPath: (_tenantBId, _tenantBAgentUserId, tenantBListingId) =>
+      `/v1/listings/${tenantBListingId ?? ''}/media/00000000-0000-0000-0000-000000000000`,
   },
 ];
 

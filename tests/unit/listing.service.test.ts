@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Listing } from '../../src/db/schema/listings.js';
 import type { ListingRepository } from '../../src/modules/listings/repositories/listing.repository.js';
+import type { DuplicateCheckService } from '../../src/modules/listings/services/duplicate-check.service.js';
 import {
   ListingService,
   type ListingLifecycleDeps,
@@ -77,6 +78,12 @@ function createMockTransaction() {
   return vi.fn(<T>(fn: (tx: null) => Promise<T> | T) => fn(null)) as unknown as <T>(
     fn: (tx: null) => Promise<T>,
   ) => Promise<T>;
+}
+
+function createMockDuplicateChecker(matchId: string | null = null) {
+  return {
+    findPossibleDuplicate: vi.fn().mockResolvedValue(matchId ? { id: matchId } : null),
+  } as unknown as DuplicateCheckService;
 }
 
 describe('ListingService (LST-01 & TEN-05)', () => {
@@ -321,13 +328,13 @@ describe('ListingService (LST-01 & TEN-05)', () => {
     const draft = makeListing({ status: 'draft' });
     vi.spyOn(repo, 'findByIdForTenant').mockResolvedValue(draft);
     vi.spyOn(repo, 'update').mockResolvedValue({ ...draft, status: 'pending_review' });
-    vi.spyOn(repo, 'findDuplicateByFingerprint').mockResolvedValue(null);
 
     const lifecycleDeps = createMockLifecycleDeps({
       isTenantVerified: vi.fn().mockResolvedValue(false),
     });
     const runInTransaction = createMockTransaction();
-    const service = new ListingService(repo, lifecycleDeps, runInTransaction);
+    const duplicateChecker = createMockDuplicateChecker();
+    const service = new ListingService(repo, lifecycleDeps, runInTransaction, duplicateChecker);
 
     const result = await runWithContext(
       { requestId: 'req-15', tenantId: TENANT_A, userId: AGENT_1, tenantRole: 'agent' },
@@ -350,13 +357,13 @@ describe('ListingService (LST-01 & TEN-05)', () => {
     const now = new Date();
     vi.spyOn(repo, 'findByIdForTenant').mockResolvedValue(draft);
     vi.spyOn(repo, 'update').mockResolvedValue({ ...draft, status: 'published', publishedAt: now });
-    vi.spyOn(repo, 'findDuplicateByFingerprint').mockResolvedValue(null);
 
     const lifecycleDeps = createMockLifecycleDeps({
       isTenantVerified: vi.fn().mockResolvedValue(true),
     });
     const runInTransaction = createMockTransaction();
-    const service = new ListingService(repo, lifecycleDeps, runInTransaction);
+    const duplicateChecker = createMockDuplicateChecker();
+    const service = new ListingService(repo, lifecycleDeps, runInTransaction, duplicateChecker);
 
     const result = await runWithContext(
       { requestId: 'req-16', tenantId: TENANT_A, userId: AGENT_1, tenantRole: 'agent' },
@@ -442,15 +449,15 @@ describe('ListingService (LST-01 & TEN-05)', () => {
     });
   });
 
-  it('submit() throws ConflictError(POSSIBLE_DUPLICATE) with { matchId } when duplicate fingerprint exists and confirmDuplicate is omitted', async () => {
+  it('submit() throws ConflictError(POSSIBLE_DUPLICATE) with { matchId } when possible duplicate exists and confirmDuplicate is omitted', async () => {
     const repo = createMockRepo();
     const draft = makeListing({ status: 'draft' });
     vi.spyOn(repo, 'findByIdForTenant').mockResolvedValue(draft);
-    vi.spyOn(repo, 'findDuplicateByFingerprint').mockResolvedValue({ id: 'duplicate-listing-id' });
 
     const lifecycleDeps = createMockLifecycleDeps();
     const runInTransaction = createMockTransaction();
-    const service = new ListingService(repo, lifecycleDeps, runInTransaction);
+    const duplicateChecker = createMockDuplicateChecker('duplicate-listing-id');
+    const service = new ListingService(repo, lifecycleDeps, runInTransaction, duplicateChecker);
 
     await expect(
       runWithContext(
@@ -464,18 +471,18 @@ describe('ListingService (LST-01 & TEN-05)', () => {
     });
   });
 
-  it('submit() succeeds when duplicate fingerprint exists but confirmDuplicate: true', async () => {
+  it('submit() succeeds when possible duplicate exists but confirmDuplicate: true', async () => {
     const repo = createMockRepo();
     const draft = makeListing({ status: 'draft' });
     vi.spyOn(repo, 'findByIdForTenant').mockResolvedValue(draft);
     vi.spyOn(repo, 'update').mockResolvedValue({ ...draft, status: 'pending_review' });
-    vi.spyOn(repo, 'findDuplicateByFingerprint').mockResolvedValue({ id: 'duplicate-listing-id' });
 
     const lifecycleDeps = createMockLifecycleDeps({
       isTenantVerified: vi.fn().mockResolvedValue(false),
     });
     const runInTransaction = createMockTransaction();
-    const service = new ListingService(repo, lifecycleDeps, runInTransaction);
+    const duplicateChecker = createMockDuplicateChecker('duplicate-listing-id');
+    const service = new ListingService(repo, lifecycleDeps, runInTransaction, duplicateChecker);
 
     const result = await runWithContext(
       { requestId: 'req-21', tenantId: TENANT_A, userId: AGENT_1, tenantRole: 'agent' },
@@ -484,7 +491,7 @@ describe('ListingService (LST-01 & TEN-05)', () => {
 
     expect(result.status).toBe('pending_review');
     // eslint-disable-next-line @typescript-eslint/unbound-method
-    expect(repo.findDuplicateByFingerprint).not.toHaveBeenCalled();
+    expect(duplicateChecker.findPossibleDuplicate).not.toHaveBeenCalled();
   });
 
   it('submit() throws ConflictError(INVALID_TRANSITION) when called on a published listing', async () => {

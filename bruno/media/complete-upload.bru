@@ -1,0 +1,22 @@
+meta {
+  name: Complete Listing Photo Upload
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/media/complete
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "mediaId": "{{mediaId}}",
+    "position": 0
+  }
+}

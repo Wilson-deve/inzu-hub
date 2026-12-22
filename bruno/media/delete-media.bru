@@ -1,0 +1,15 @@
+meta {
+  name: Delete Listing Photo
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/v1/listings/{{listingId}}/media/{{mediaId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
