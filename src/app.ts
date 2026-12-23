@@ -16,6 +16,7 @@ import {
   getRegisterRateLimiter,
   getSearchRateLimiter,
 } from './shared/middlewares/rateLimiter.js';
+import { momoWebhookRouter } from './modules/payments/webhooks/momo.webhook.js';
 
 function loadSwaggerDocument(): Record<string, unknown> {
   const specPath = resolve(process.cwd(), 'src/generated/swagger.json');
@@ -53,8 +54,8 @@ export function createApp(healthDeps: HealthCheckDeps = {}): Express {
   // 5. Liveness & readiness health probes
   app.use('/health', createHealthRouter(healthDeps));
 
-  // 6. Webhook routes with express.raw()
-  // app.use("/v1/webhooks/momo", express.raw({ type: "application/json" }), momoWebhookRouter);
+  // 6. Raw-body payment webhooks
+  app.use(momoWebhookRouter);
 
   // 7. JSON body parser with strict 100kb payload cap
   app.use(express.json({ limit: '100kb' }));

@@ -24,6 +24,8 @@ import {
 import { outboxPublisherJob } from './shared/events/outbox-publisher.job.js';
 import { expireHoldsJob } from './modules/viewings/jobs/expire-holds.job.js';
 import { reminderJob } from './modules/viewings/jobs/reminder.job.js';
+import { paymentProcessorService } from './modules/payments/services/payment-processor.service.js';
+import { reconcileDepositsJob } from './modules/payments/jobs/reconcile.job.js';
 
 export type JobProcessor = (job: Job) => Promise<unknown>;
 
@@ -46,7 +48,15 @@ const defaultProcessors: Record<string, JobProcessor> = {
   'notify-booking-cancelled': handleNotificationJob,
   'notify-booking-completed': handleNotificationJob,
   'notify-booking-held': handleNotificationJob,
+  'reconcile-deposits': async () => reconcileDepositsJob.run(),
   'notify-listing-published': handleNotificationJob,
+  'process-momo-webhook': async (job: Job) => {
+    const data = job.data as { webhookEventId?: string };
+    if (!data.webhookEventId) {
+      throw new Error('Missing webhookEventId on process-momo-webhook job');
+    }
+    return paymentProcessorService.process(data.webhookEventId);
+  },
 };
 
 /**
@@ -72,6 +82,11 @@ export async function registerRepeatableJobs(): Promise<void> {
     'outbox-publisher-scheduler',
     { every: 5_000 },
     { name: 'outbox-publisher', data: {} },
+  );
+  await maintenanceQueue.upsertJobScheduler(
+    'reconcile-deposits-scheduler',
+    { every: 300_000 },
+    { name: 'reconcile-deposits', data: {} },
   );
 }
 

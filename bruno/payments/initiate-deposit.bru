@@ -1,0 +1,31 @@
+meta {
+  name: Initiate Viewing Deposit (MoMo)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/bookings/{{bookingId}}/deposit
+  body: json
+  auth: bearer
+}
+
+headers {
+  Idempotency-Key: deposit-{{bookingId}}-01
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "phone": "+250788123456"
+  }
+}
+
+script:post-response {
+  if (res.status === 202 && res.body.depositId) {
+    bru.setEnvVar("depositId", res.body.depositId);
+  }
+}

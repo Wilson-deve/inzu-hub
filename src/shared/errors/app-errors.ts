@@ -24,6 +24,17 @@ export class ValidationError extends AppError {
   }
 }
 
+export class ServiceUnavailableError extends AppError {
+  constructor(
+    message = 'Upstream service unavailable',
+    code: ErrorCode = ERROR_CODES.PROVIDER_ERROR,
+    details?: Record<string, unknown>,
+  ) {
+    super(code, 503, message, details);
+    this.name = 'ServiceUnavailableError';
+  }
+}
+
 export class UnauthorizedError extends AppError {
   constructor(
     message = 'Authentication required',
@@ -55,6 +66,16 @@ export class ConflictError extends AppError {
 export class GoneError extends AppError {
   constructor(message: string, code: ErrorCode = ERROR_CODES.HOLD_EXPIRED, details?: unknown) {
     super(code, 410, message, details);
+  }
+}
+
+export class BadGatewayError extends AppError {
+  constructor(
+    message = 'Upstream provider returned an invalid response',
+    code: ErrorCode = ERROR_CODES.PROVIDER_UNAVAILABLE,
+    details?: unknown,
+  ) {
+    super(code, 502, message, details);
   }
 }
 

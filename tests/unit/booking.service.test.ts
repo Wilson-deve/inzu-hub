@@ -4,6 +4,7 @@ import {
   BookingService,
   type BookingHoldDeps,
 } from '../../src/modules/viewings/services/booking.service.js';
+import { BookingRepository } from '../../src/modules/viewings/repositories/booking.repository.js';
 import type { ReservationService } from '../../src/modules/viewings/services/reservation.service.js';
 import { ERROR_CODES } from '../../src/shared/errors/index.js';
 
@@ -34,7 +35,12 @@ function setup(overrides: Partial<BookingHoldDeps> = {}) {
     ...overrides,
   };
 
-  const service = new BookingService(reservationSvc, deps, () => FIXED_NOW);
+  const service = new BookingService(
+    reservationSvc,
+    deps,
+    new BookingRepository(),
+    () => FIXED_NOW,
+  );
   return { service, reservationSvc, deps };
 }
 

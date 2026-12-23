@@ -10,6 +10,8 @@ export type AuditAction =
   | 'listing.approved'
   | 'listing.rejected'
   | 'booking.cancelled'
+  | 'booking.completed'
+  | 'booking.no_show'
   | 'deposit.refunded';
 
 export interface RecordAuditInput {

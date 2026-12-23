@@ -33,6 +33,7 @@ const EVENT_TO_NOTIFICATION_JOB: Readonly<Record<OutboxEventType, string>> = {
   'booking.confirmed': 'notify-booking-confirmed',
   'booking.cancelled': 'notify-booking-cancelled',
   'booking.completed': 'notify-booking-completed',
+  'booking.no_show': 'notify-booking-no-show',
   'listing.published': 'notify-listing-published',
 };
 

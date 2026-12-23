@@ -56,11 +56,18 @@ const KNOWN_PRIVATE_ROUTES: Record<string, { tenantScoped: boolean }> = {
   'POST /v1/slots/{id}/holds': { tenantScoped: false },
   'GET /v1/bookings': { tenantScoped: false },
   'GET /v1/bookings/{id}': { tenantScoped: false },
+  'POST /v1/bookings/{id}/cancel': { tenantScoped: false },
+  'POST /v1/bookings/{id}/complete': { tenantScoped: false },
+  'POST /v1/bookings/{id}/no-show': { tenantScoped: false },
   'GET /v1/me/saved': { tenantScoped: false },
   'GET /v1/admin/listings': { tenantScoped: false },
   'POST /v1/admin/listings/{id}/approve': { tenantScoped: false },
   'POST /v1/admin/listings/{id}/reject': { tenantScoped: false },
   'POST /v1/admin/tenants/{id}/verify': { tenantScoped: false },
+  'POST /v1/bookings/{id}/deposit': { tenantScoped: false },
+  'GET /v1/deposits/{id}': { tenantScoped: false },
+  'GET /v1/admin/deposits': { tenantScoped: false },
+  'GET /v1/admin/ledger/transactions': { tenantScoped: false },
 };
 
 function discoverJwtRoutesFromSwagger(): string[] {
