@@ -89,5 +89,14 @@ export function transition(
     );
   }
 
+  if (event === 'MARK_NO_SHOW' && ctx.now.getTime() < ctx.slotStartsAt.getTime() + 15 * 60 * 1000) {
+    throw new InvalidBookingTransitionError(
+      current,
+      event,
+      'TOO_EARLY',
+      'Cannot mark a no-show until 15 minutes after the slot starts',
+    );
+  }
+
   return nextStatus;
 }

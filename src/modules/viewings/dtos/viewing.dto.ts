@@ -136,3 +136,27 @@ export interface HoldSlotResponse {
   holdExpiresAt: string;
   depositRwf: number;
 }
+
+export interface CancelBookingRequest {
+  /**
+   * Optional for renter; required (1-300 chars) when cancelled by a tenant member or platform admin
+   * @maxLength 300
+   */
+  reason?: string;
+}
+
+export interface CancelBookingResponse {
+  status: 'cancelled';
+  refund: {
+    decision: 'refund' | 'forfeit';
+    amountRwf: number;
+  };
+}
+
+export interface CompleteBookingResponse {
+  status: 'completed';
+}
+
+export interface NoShowBookingResponse {
+  status: 'no_show';
+}

@@ -5,6 +5,7 @@ import {
   Middlewares,
   Path,
   Post,
+  Body,
   QueryParams,
   Request,
   Route,
@@ -20,8 +21,12 @@ import {
 import type { Page } from '../../../shared/utils/pagination.js';
 import type {
   BookingListItemResponse,
+  CancelBookingRequest,
+  CancelBookingResponse,
+  CompleteBookingResponse,
   HoldSlotResponse,
   ListBookingsQuery,
+  NoShowBookingResponse,
   ViewingBookingDetailResponse,
 } from '../dtos/viewing.dto.ts';
 import { bookingReadService } from '../services/booking-read.service.js';
@@ -79,5 +84,57 @@ export class BookingController extends Controller {
       // Plain renter without workspace membership
     }
     return bookingReadService.getById(id);
+  }
+
+  /**
+   * VWG-06: Cancel a held or confirmed booking (`POST /v1/bookings/{id}/cancel`).
+   */
+  @Post('bookings/{id}/cancel')
+  @Security('jwt')
+  public async cancelBooking(
+    @Request() req: ExpressRequest,
+    @Path() id: string,
+    @Body() body?: CancelBookingRequest,
+  ): Promise<CancelBookingResponse> {
+    try {
+      await loadTenantMembership(req);
+    } catch {
+      // Caller may be the renter or a platform admin without workspace membership
+    }
+    return bookingService.cancel(id, body);
+  }
+
+  /**
+   * VWG-07: Mark a confirmed viewing as completed and refund deposit (`POST /v1/bookings/{id}/complete`).
+   */
+  @Post('bookings/{id}/complete')
+  @Security('jwt')
+  public async completeBooking(
+    @Request() req: ExpressRequest,
+    @Path() id: string,
+  ): Promise<CompleteBookingResponse> {
+    try {
+      await loadTenantMembership(req);
+    } catch {
+      // Caller may be a platform admin without workspace membership
+    }
+    return bookingService.complete(id);
+  }
+
+  /**
+   * VWG-08: Mark a confirmed viewing as no-show (>= 15 min after start) and forfeit deposit (`POST /v1/bookings/{id}/no-show`).
+   */
+  @Post('bookings/{id}/no-show')
+  @Security('jwt')
+  public async markNoShow(
+    @Request() req: ExpressRequest,
+    @Path() id: string,
+  ): Promise<NoShowBookingResponse> {
+    try {
+      await loadTenantMembership(req);
+    } catch {
+      // Caller may be a platform admin without workspace membership
+    }
+    return bookingService.markNoShow(id);
   }
 }
