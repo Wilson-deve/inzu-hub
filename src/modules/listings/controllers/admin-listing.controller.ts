@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Path, Post, QueryParams, Route, Security, Tags } from 'tsoa';
+import {
+  Body,
+  Controller,
+  Get,
+  Path,
+  Post,
+  QueryParams,
+  Route,
+  Security,
+  Tags,
+} from '@tsoa/runtime';
 import type { Page } from '../../../shared/utils/pagination.js';
 import type { TenantResponse } from '../../agencies/dtos/agency.dto.js';
 import { agencyService } from '../../agencies/services/agency.service.js';

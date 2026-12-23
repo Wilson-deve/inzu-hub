@@ -23,6 +23,7 @@ export default defineConfig(
             'commitlint.config.cjs',
             'vitest.config.ts',
             'drizzle.config.ts',
+            'scripts/*.ts',
           ],
         },
         tsconfigRootDir: import.meta.dirname,

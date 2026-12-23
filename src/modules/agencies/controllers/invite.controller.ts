@@ -8,7 +8,7 @@ import {
   Security,
   SuccessResponse,
   Tags,
-} from 'tsoa';
+} from '@tsoa/runtime';
 import { getContext } from '../../../shared/context/request-context.js';
 import { ERROR_CODES, ForbiddenError } from '../../../shared/errors/index.js';
 import { requireTenantRole } from '../../../shared/middlewares/tenantScope.js';

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import Handlebars from 'handlebars';
@@ -50,13 +50,21 @@ const SUBJECT_BY_TEMPLATE: Readonly<Record<string, string>> = {
   'listing-rejected': 'InzuHub — Listing Moderation Update',
 };
 
+function resolveDefaultTemplatesDir(): string {
+  const distDir = resolve(process.cwd(), 'dist/modules/notifications/templates');
+  if (existsSync(distDir)) {
+    return distDir;
+  }
+  return resolve(process.cwd(), 'src/modules/notifications/templates');
+}
+
 export class NotificationService {
   private readonly compiledTemplates = new Map<string, Handlebars.TemplateDelegate>();
   private readonly templatesDir: string;
 
   constructor(
     private readonly provider: NotificationProvider = defaultProvider,
-    templatesDir: string = resolve(process.cwd(), 'src/modules/notifications/templates'),
+    templatesDir: string = resolveDefaultTemplatesDir(),
   ) {
     this.templatesDir = templatesDir;
   }

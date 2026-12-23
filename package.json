@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "pnpm tsoa:gen && tsx watch src/server.ts",
-    "build": "pnpm tsoa:gen && tsc",
+    "build": "pnpm tsoa:gen && tsc && tsc scripts/migrate.ts --ignoreConfig --rootDir . --outDir dist --module NodeNext --moduleResolution NodeNext --target ES2023 --skipLibCheck --esModuleInterop",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
     "lint": "eslint .",
@@ -54,7 +54,6 @@
     "rate-limit-redis": "^6.0.2",
     "sharp": "^0.35.6",
     "swagger-ui-express": "^5.0.1",
-    "tsoa": "7.0.0-rc.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -75,6 +74,7 @@
     "eslint-plugin-boundaries": "^7.4.5",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
+    "tsoa": "7.0.0-rc.0",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
     "supertest": "^7.3.2",

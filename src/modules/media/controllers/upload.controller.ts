@@ -9,7 +9,7 @@ import {
   Security,
   SuccessResponse,
   Tags,
-} from 'tsoa';
+} from '@tsoa/runtime';
 import { requireTenantRole } from '../../../shared/middlewares/tenantScope.js';
 import type {
   CompleteMediaRequest,
