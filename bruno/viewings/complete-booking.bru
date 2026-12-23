@@ -1,0 +1,15 @@
+meta {
+  name: Complete Viewing Booking
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/v1/bookings/{{bookingId}}/complete
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

@@ -1,0 +1,15 @@
+meta {
+  name: Mark Booking as No-Show
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/bookings/{{bookingId}}/no-show
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

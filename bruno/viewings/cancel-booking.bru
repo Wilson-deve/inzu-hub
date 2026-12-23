@@ -1,0 +1,21 @@
+meta {
+  name: Cancel Viewing Booking
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/bookings/{{bookingId}}/cancel
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "reason": "Schedule changed"
+  }
+}
