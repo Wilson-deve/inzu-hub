@@ -13,7 +13,7 @@ import {
   Security,
   SuccessResponse,
   Tags,
-} from 'tsoa';
+} from '@tsoa/runtime';
 import { expressAuthentication } from '../../../shared/middlewares/authentication.js';
 import {
   loadTenantMembership,

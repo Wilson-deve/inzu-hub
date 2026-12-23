@@ -11,7 +11,7 @@ import {
   Security,
   SuccessResponse,
   Tags,
-} from 'tsoa';
+} from '@tsoa/runtime';
 import { getHoldsRateLimiter } from '../../../shared/middlewares/rateLimiter.js';
 import {
   getAuthenticatedUser,

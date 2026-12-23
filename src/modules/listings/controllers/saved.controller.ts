@@ -11,7 +11,7 @@ import {
   Security,
   SuccessResponse,
   Tags,
-} from 'tsoa';
+} from '@tsoa/runtime';
 import { getAuthenticatedUser } from '../../../shared/middlewares/tenantScope.js';
 import type { Page } from '../../../shared/utils/pagination.js';
 import type { ListingSummary } from '../dtos/listing.dto.js';

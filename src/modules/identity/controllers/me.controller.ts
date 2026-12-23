@@ -1,5 +1,5 @@
 import type { Request as ExpressRequest } from 'express';
-import { Body, Controller, Get, Patch, Request, Route, Security, Tags } from 'tsoa';
+import { Body, Controller, Get, Patch, Request, Route, Security, Tags } from '@tsoa/runtime';
 import { getAuthenticatedUser } from '../../../shared/middlewares/tenantScope.js';
 import type { MeResponse, UpdateProfileRequest, UserProfileResponse } from '../dtos/auth.dto.js';
 import { authService } from '../services/auth.service.js';

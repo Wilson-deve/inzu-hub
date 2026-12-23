@@ -11,7 +11,7 @@ import {
   Security,
   SuccessResponse,
   Tags,
-} from 'tsoa';
+} from '@tsoa/runtime';
 import type { Request as ExpressRequest } from 'express';
 import { getContext } from '../../../shared/context/request-context.js';
 import { ERROR_CODES, ForbiddenError } from '../../../shared/errors/index.js';

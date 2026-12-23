@@ -1,5 +1,14 @@
 import type { Request as ExpressRequest } from 'express';
-import { Body, Controller, Post, Request, Route, Security, SuccessResponse, Tags } from 'tsoa';
+import {
+  Body,
+  Controller,
+  Post,
+  Request,
+  Route,
+  Security,
+  SuccessResponse,
+  Tags,
+} from '@tsoa/runtime';
 import type {
   AuthTokensResponse,
   ForgotPasswordRequest,

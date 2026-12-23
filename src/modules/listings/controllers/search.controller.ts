@@ -1,4 +1,4 @@
-import { Controller, Get, QueryParams, Route, Tags } from 'tsoa';
+import { Controller, Get, QueryParams, Route, Tags } from '@tsoa/runtime';
 import type { Page } from '../../../shared/utils/pagination.js';
 import type {
   ListingSummary,

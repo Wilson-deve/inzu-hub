@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, Request } from 'express';
-import { ValidateError } from 'tsoa';
+import { ValidateError } from '@tsoa/runtime';
 import { env } from '../../config/env.js';
 import { getContext } from '../context/request-context.js';
 import { AppError, ERROR_CODES, type ErrorCode } from '../errors/index.js';
