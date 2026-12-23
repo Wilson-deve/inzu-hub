@@ -33,13 +33,13 @@ export const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 
-  // MOMO_BASE_URL: z.url('MOMO_BASE_URL must be a valid URL'),
-  // MOMO_SUBSCRIPTION_KEY: z
-  //   .string()
-  //   .min(32, 'MOMO_SUBSCRIPTION_KEY must be at least 32 characters long'),
-  // MOMO_API_USER: z.string().min(1, 'MOMO_API_USER is required'),
-  // MOMO_API_KEY: z.string().min(32, 'MOMO_API_KEY must be at least 32 characters long'),
-  // MOMO_CALLBACK_URL: z.url('MOMO_CALLBACK_URL must be a valid URL'),
+  MOMO_BASE_URL: z.url().default('https://sandbox.momodeveloper.mtn.com'),
+  MOMO_SUBSCRIPTION_KEY: z.string().min(1).default('sandbox-subscription-key'),
+  MOMO_API_USER: z.string().min(1).default('sandbox-api-user'),
+  MOMO_API_KEY: z.string().min(1).default('sandbox-api-key'),
+  MOMO_TARGET_ENVIRONMENT: z.string().min(1).default('sandbox'),
+  MOMO_CALLBACK_URL: z.string().optional(),
+  MOMO_WEBHOOK_SECRET: z.string().min(16).default('dev_momo_webhook_secret_change_in_prod'),
 
   HOLD_TTL_SECONDS: z.coerce.number().int().positive().default(600),
 });

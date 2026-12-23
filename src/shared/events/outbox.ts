@@ -6,6 +6,7 @@ export const OUTBOX_EVENT_TYPES = [
   'booking.confirmed',
   'booking.cancelled',
   'booking.completed',
+  'booking.no_show',
   'listing.published',
 ] as const;
 
